@@ -3,7 +3,11 @@
   <url>
     <loc>https://trevo2027.github.io/TREVO-/</loc>
     <lastmod>2026-11-29</lastmod>
-    <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://trevo2027.github.io/TREVO-/trevo-hoodie.html</loc>
+    <lastmod>2026-11-29</lastmod>
+    <priority>0.8</priority>
   </url>
 </urlset>
