@@ -616,7 +616,7 @@
             .filter(amount => Number.isFinite(amount) && amount > 0);
           price.textContent = availablePrices.length
             ? "يبدأ من " + Math.min(...availablePrices).toLocaleString("en-US") + " EGP"
-            : "السعر غير متاح حاليًا";
+            : "نفدت الكمية حاليًا";
         }
 
         function updateSelectedStock() {
