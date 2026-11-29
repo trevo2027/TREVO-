@@ -48,6 +48,8 @@
     .image-placeholder { color:#777; text-align:center; padding:20px; line-height:1.8; font-size:13px; }
     .product-name { font-size:19px; letter-spacing:1px; margin:16px 0 5px; }
     .product-description { color:#999; margin:0 0 10px; font-size:13px; min-height:18px; }
+    .product-details-link { display:inline-block; align-self:flex-start; margin:0 0 10px; color:#ddd; font-size:13px; text-decoration:underline; text-underline-offset:4px; }
+    .product-details-link:hover { color:#fff; }
     .product-price { font-size:22px; font-weight:800; margin:4px 0 12px; }
     .product-price small { font-size:12px; color:#999; font-weight:normal; }
     .stock-status { min-height:22px; margin-top:8px; font-size:13px; color:#bdbdbd; line-height:1.6; }
@@ -476,6 +478,16 @@
           ? "هودي رجالي أساسي من TREVO، متاح بألوان ومقاسات حسب المخزون."
           : "قطعة رجالية أساسية من TREVO، متاحة بألوان ومقاسات حسب المخزون.";
 
+        // رابط داخلي لصفحة تفاصيل المنتج، ليسهل على الزائر ومحركات البحث الوصول إليها.
+        const detailsLink = product.name.trim().toUpperCase() === "TREVO HOODIE"
+          ? document.createElement("a")
+          : null;
+        if (detailsLink) {
+          detailsLink.className = "product-details-link";
+          detailsLink.href = "https://trevo2027.github.io/TREVO-/trevo-hoodie.html";
+          detailsLink.textContent = "اعرف تفاصيل TREVO HOODIE";
+        }
+
         const price = document.createElement("div");
         price.className = "product-price";
         price.textContent = "اختر المقاس لعرض السعر";
@@ -696,7 +708,9 @@
           checkoutResult.textContent = "تمت إضافة المنتج إلى السلة.";
         });
 
-        card.append(imageWrap, title, description, price, colorControl.wrapper, sizeControl.wrapper, stockStatus, quantityWrap, addButton);
+        card.append(imageWrap, title, description);
+        if (detailsLink) card.appendChild(detailsLink);
+        card.append(price, colorControl.wrapper, sizeControl.wrapper, stockStatus, quantityWrap, addButton);
         productsGrid.appendChild(card);
       });
     }
