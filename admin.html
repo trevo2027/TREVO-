@@ -401,11 +401,14 @@ async function loadOrders() {
 
   const filter = document.getElementById("statusFilter").value;
 
-// إخفاء الطلبات الملغية من القائمة دائمًا، مع إبقائها محسوبة في بطاقة الملغي.
+// الطلبات الملغية تختفي من العرض العام، وتظهر عند اختيار فلتر "ملغي".
 let filteredData = data.filter(order => {
   const status = String(order.status || "جديد").trim().toLowerCase();
   const cancelled = ["ملغي", "cancelled", "canceled"].includes(status);
-  return !cancelled && (filter === "الكل" || (order.status || "جديد") === filter);
+
+  if (filter === "ملغي") return cancelled;
+  if (cancelled) return false;
+  return filter === "الكل" || (order.status || "جديد") === filter;
 });
 
 const search = document.getElementById("orderSearch").value.trim().toLowerCase();
