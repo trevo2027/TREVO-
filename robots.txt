@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://trevo2027.github.io/TREVO-/sitemap.xml
