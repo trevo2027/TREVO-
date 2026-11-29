@@ -1,13 +1,28 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar-EG" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TREVO | ملابس رجالي وهوديز أساسية في مصر</title>
 
 <meta name="description" content="اكتشف TREVO، متجر ملابس رجالي في مصر يقدم هوديز أساسية بخامات مميزة وتشطيب دقيق، مع الشحن لجميع محافظات مصر.">
-
+<meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://trevo2027.github.io/TREVO-/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:site_name" content="TREVO">
+<meta property="og:title" content="TREVO | هوديز وملابس رجالي في مصر">
+<meta property="og:description" content="هوديز وملابس رجالي أساسية من TREVO، بتصميم عصري وخامات مختارة، مع الشحن لجميع محافظات مصر.">
+<meta property="og:url" content="https://trevo2027.github.io/TREVO-/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "TREVO",
+  "url": "https://trevo2027.github.io/TREVO-/",
+  "description": "متجر TREVO للملابس الرجالية الأساسية في مصر."
+}
+</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root { color-scheme: dark; }
@@ -109,14 +124,14 @@
   </header>
 
   <section class="hero">
-    <h1>OWN YOUR STYLE.</h1>
-    <p>Premium essentials. Made for your style.</p>
+    <h1>هوديز وملابس رجالي أساسية من TREVO</h1>
+    <p>تصميم عصري وخامات مختارة وتشطيب دقيق. تسوّق أونلاين مع الشحن إلى جميع محافظات مصر.</p>
   </section>
 
   <main>
     <div class="section-heading">
-      <h2>SHOP THE COLLECTION</h2>
-      <span class="muted">TREVO ESSENTIALS</span>
+      <h2>تسوّق الملابس الرجالية من TREVO</h2>
+      <span class="muted">هوديز وقطع أساسية</span>
     </div>
     <div id="catalogMessage" class="muted" role="status">جاري تحميل المنتجات والصور...</div>
     <section id="productsGrid" class="products-grid" aria-label="المنتجات"></section>
@@ -444,7 +459,7 @@
         imageWrap.className = "product-image-wrap";
         const image = document.createElement("img");
         image.className = "product-image";
-        image.alt = product.name;
+        image.alt = product.name + " من TREVO";
         const placeholder = document.createElement("div");
         placeholder.className = "image-placeholder";
         placeholder.textContent = "اختر لونًا لعرض صورته";
@@ -457,7 +472,9 @@
         title.style.unicodeBidi = "plaintext";
         const description = document.createElement("p");
         description.className = "product-description";
-        description.textContent = "TREVO collection";
+        description.textContent = /hoodie|هودي/i.test(product.name)
+          ? "هودي رجالي أساسي من TREVO، متاح بألوان ومقاسات حسب المخزون."
+          : "قطعة رجالية أساسية من TREVO، متاحة بألوان ومقاسات حسب المخزون.";
 
         const price = document.createElement("div");
         price.className = "product-price";
@@ -499,6 +516,7 @@
             placeholder.textContent = "تعذر تحميل الصورة. راجع الصورة داخل Supabase Storage.";
             placeholder.style.display = "block";
           };
+          image.alt = product.name + " - " + selected.name + " من TREVO";
           image.src = publicImageUrl(selected.imagePath);
         }
 
@@ -553,7 +571,20 @@
 
         function updateSelectedPrice() {
           const selected = selectedSizeInfo();
-          price.textContent = selected ? Number(selected.price).toLocaleString("en-US") + " EGP" : "اختر المقاس لعرض السعر";
+          if (selected) {
+            price.textContent = Number(selected.price).toLocaleString("en-US") + " EGP";
+            return;
+          }
+          const availablePrices = product.sizes
+            .filter(item => product.colors.some(color => {
+              const stock = stockByVariant.get(stockKey(product.name, color.name, item.size));
+              return stock && stock.available && stock.maxOrderQuantity > 0;
+            }))
+            .map(item => Number(item.price))
+            .filter(amount => Number.isFinite(amount) && amount > 0);
+          price.textContent = availablePrices.length
+            ? "يبدأ من " + Math.min(...availablePrices).toLocaleString("en-US") + " EGP"
+            : "السعر غير متاح حاليًا";
         }
 
         function updateSelectedStock() {
