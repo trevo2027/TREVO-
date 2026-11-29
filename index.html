@@ -52,6 +52,9 @@
     .product-details-link:hover { color:#fff; }
     .product-price { font-size:22px; font-weight:800; margin:4px 0 12px; }
     .product-price small { font-size:12px; color:#999; font-weight:normal; }
+    .price-old { color:#888; text-decoration:line-through; font-size:14px; font-weight:normal; margin-inline-start:8px; }
+    .discount-badge { display:inline-block; padding:4px 8px; margin:5px 0 8px; border:1px solid #9d7777; border-radius:5px; color:#ffbcbc; font-size:12px; font-weight:bold; }
+    .product-color-badge { display:inline-block; align-self:flex-start; border:1px solid #555; border-radius:20px; padding:5px 10px; margin:5px 0 10px; color:#ddd; font-size:12px; }
     .stock-status { min-height:22px; margin-top:8px; font-size:13px; color:#bdbdbd; line-height:1.6; }
     .stock-status.low { color:#f0bd68; font-weight:bold; }
     .stock-status.out { color:#ff8f8f; font-weight:bold; }
@@ -288,6 +291,7 @@
     let products = [];
     let sizePrices = new Map();
     let stockByVariant = new Map();
+    let activePromotions = [];
     let cart = readCart();
     let currentSession = null;
     let paymentSettings = { instapay_address: "", vodafone_cash_number: "", account_name: "" };
@@ -416,6 +420,16 @@
       return sizePrices.get(productName + "|" + size) ?? null;
     }
 
+    function promotionFor(productName) {
+      const now = Date.now();
+      return activePromotions.find(p => p.is_active && now >= new Date(p.starts_at).getTime() && now <= new Date(p.ends_at).getTime() && (p.all_products || (p.product_names || []).includes(productName))) || null;
+    }
+    function discountedPrice(basePrice, promo) {
+      if (!promo) return Number(basePrice);
+      const value = Number(promo.discount_value) || 0;
+      const amount = promo.discount_type === "percent" ? Number(basePrice) * (1-value/100) : Number(basePrice)-value;
+      return Math.max(0, Math.round(amount*100)/100);
+    }
     function stockKey(productName, colorName, size) {
       return [productName, colorName, size].join("|");
     }
@@ -474,9 +488,11 @@
         title.style.unicodeBidi = "plaintext";
         const description = document.createElement("p");
         description.className = "product-description";
-        description.textContent = /hoodie|هودي/i.test(product.name)
-          ? "هودي رجالي أساسي من TREVO، متاح بألوان ومقاسات حسب المخزون."
-          : "قطعة رجالية أساسية من TREVO، متاحة بألوان ومقاسات حسب المخزون.";
+        description.textContent = product.description || "قطعة رجالية أساسية من TREVO، متاحة حسب المخزون.";
+        const colorBadge = document.createElement("span"); colorBadge.className="product-color-badge"; colorBadge.textContent="اللون: "+product.colors[0].name;
+        const promotion = promotionFor(product.name);
+        const discountBadge = document.createElement("span"); discountBadge.className="discount-badge";
+        discountBadge.textContent = promotion ? (promotion.discount_type==="percent"?"خصم "+promotion.discount_value+"%":"خصم "+promotion.discount_value+" جنيه") : "";
 
         // رابط داخلي لصفحة تفاصيل المنتج، ليسهل على الزائر ومحركات البحث الوصول إليها.
         const detailsLink = product.name.trim().toUpperCase() === "TREVO HOODIE"
@@ -493,7 +509,9 @@
         price.textContent = "اختر المقاس لعرض السعر";
 
         const colorControl = makeSelect("اللون", product.colors.map(item => item.name), "product-color");
-        // المقاسات لا تُعرض إلا بعد اختيار اللون، وتُفلتر حسب المخزون الفعلي لهذا اللون.
+        colorControl.select.value = product.colors[0].name;
+        colorControl.wrapper.hidden = true;
+        // كل لون يظهر كبطاقة مستقلة، والعميل يختار المقاس فقط.
         const sizeControl = makeSelect("المقاس", [], "product-size");
         const quantityWrap = document.createElement("div");
         const quantityLabel = document.createElement("label");
@@ -584,7 +602,9 @@
         function updateSelectedPrice() {
           const selected = selectedSizeInfo();
           if (selected) {
-            price.textContent = Number(selected.price).toLocaleString("en-US") + " EGP";
+            const promoNow=promotionFor(product.name), finalPrice=discountedPrice(selected.price,promoNow);
+            price.innerHTML=""; price.appendChild(document.createTextNode(finalPrice.toLocaleString("en-US")+" EGP"));
+            if(promoNow&&finalPrice<Number(selected.price)){const old=document.createElement("span");old.className="price-old";old.textContent=Number(selected.price).toLocaleString("en-US")+" EGP";price.appendChild(old);}
             return;
           }
           const availablePrices = product.sizes
@@ -699,9 +719,9 @@
               return;
             }
             existing.quantity += quantity;
-            existing.price = Number(sizeInfo.price);
+            existing.price = discountedPrice(sizeInfo.price, promotionFor(product.name));
           } else {
-            cart.push({ key, product_name: product.name, product_color: colorName, product_size: sizeInfo.size, quantity, price: Number(sizeInfo.price) });
+            cart.push({ key, product_name: product.name, product_color: colorName, product_size: sizeInfo.size, quantity, price: discountedPrice(sizeInfo.price, promotionFor(product.name)) });
           }
           saveCart();
           renderCart();
@@ -710,7 +730,9 @@
 
         card.append(imageWrap, title, description);
         if (detailsLink) card.appendChild(detailsLink);
-        card.append(price, colorControl.wrapper, sizeControl.wrapper, stockStatus, quantityWrap, addButton);
+        card.append(colorBadge);
+        if (promotion) card.appendChild(discountBadge);
+        card.append(price, sizeControl.wrapper, stockStatus, quantityWrap, addButton);
         productsGrid.appendChild(card);
       });
     }
@@ -719,13 +741,11 @@
       catalogMessage.textContent = "جاري تحميل المنتجات والأسعار والصور...";
       productsGrid.innerHTML = "";
 
-      const [colorsResult, pricesResult, stockResult] = await Promise.all([
-        db.from("product_colors")
-          .select("product_name, color_name, image_path, created_at")
-          .order("created_at", { ascending: true }),
-        db.from("product_size_prices")
-          .select("product_name, product_size, price"),
-        db.rpc("get_public_inventory_status")
+      const [colorsResult, pricesResult, stockResult, promotionsResult] = await Promise.all([
+        db.from("product_colors").select("product_name, color_name, image_path, description, created_at").order("created_at", { ascending: true }),
+        db.from("product_size_prices").select("product_name, product_size, price"),
+        db.rpc("get_public_inventory_status"),
+        db.from("product_promotions").select("id,name,all_products,product_names,discount_type,discount_value,starts_at,ends_at,is_active")
       ]);
 
       if (colorsResult.error) {
@@ -744,6 +764,8 @@
         return;
       }
 
+      if (promotionsResult.error) { catalogMessage.textContent = "تعذر تحميل الخصومات. نفّذ إعداد قاعدة البيانات ثم حدّث الصفحة: " + promotionsResult.error.message; return; }
+      activePromotions = promotionsResult.data || [];
       stockByVariant = new Map();
       (stockResult.data || []).forEach(row => {
         const productName = String(row.product_name || "").trim();
@@ -774,22 +796,19 @@
         const productName = String(row.product_name || "").trim();
         const colorName = String(row.color_name || "").trim();
         if (!productName || !colorName) return;
-        if (!grouped.has(productName)) grouped.set(productName, new Map());
-        grouped.get(productName).set(colorName, { name: colorName, imagePath: String(row.image_path || "").trim() || null });
+        if (!grouped.has(productName)) grouped.set(productName, {colors:new Map(),description:String(row.description||"").trim()});
+        grouped.get(productName).colors.set(colorName, { name: colorName, imagePath: String(row.image_path || "").trim() || null });
+        if(!grouped.get(productName).description&&row.description)grouped.get(productName).description=String(row.description).trim();
       });
 
-      products = Array.from(grouped.entries()).map(([name, colors]) => ({
-        name,
-        colors: Array.from(colors.values()),
-        sizes: (sizesByProduct.get(name) || []).sort((a, b) => SIZES.indexOf(a.size) - SIZES.indexOf(b.size))
-      }));
+      products = Array.from(grouped.entries()).flatMap(([name, data]) => Array.from(data.colors.values()).map(color => ({name,description:data.description,colors:[color],sizes:(sizesByProduct.get(name)||[]).sort((a,b)=>SIZES.indexOf(a.size)-SIZES.indexOf(b.size))})));
 
       // حدّث أسعار المنتجات الموجودة مسبقًا في السلة وفق الأسعار المحفوظة حاليًا.
       cart = cart.filter(item => {
         const currentPrice = priceFor(item.product_name, item.product_size);
         const stock = stockByVariant.get(stockKey(item.product_name, item.product_color, item.product_size));
         if (currentPrice === null || !stock || !stock.available || item.quantity > stock.maxOrderQuantity) return false;
-        item.price = currentPrice;
+        item.price = discountedPrice(currentPrice, promotionFor(item.product_name));
         return true;
       });
       saveCart();
@@ -999,6 +1018,11 @@
         }
       }
 
+      const {data: latestPromotions, error: promoRefreshError} = await db.from("product_promotions").select("id,name,all_products,product_names,discount_type,discount_value,starts_at,ends_at,is_active");
+      if(promoRefreshError){checkoutResult.textContent="تعذر التحقق من الخصومات الحالية. حاول مرة أخرى.";return;}
+      activePromotions=latestPromotions||[];
+      cart.forEach(item=>{const base=priceFor(item.product_name,item.product_size);if(base!==null)item.price=discountedPrice(base,promotionFor(item.product_name));});
+      saveCart(); renderCart();
       const checkoutId = makeCheckoutId();
       const orderTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
       let paymentProofPath = null;

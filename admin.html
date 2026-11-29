@@ -280,6 +280,10 @@ button { cursor: pointer; background: white; color: black; }
 
   <br><br>
 
+  <label>وصف المنتج</label>
+  <textarea id="productDescription" rows="3" maxlength="1200" placeholder="وصف المنتج الذي سيظهر للعملاء" style="width:100%;max-width:100%;padding:12px;background:#111;color:#fff;border:1px solid #555;border-radius:7px;"></textarea>
+  <p class="hint">الوصف موحّد لكل ألوان المنتج.</p>
+
   <label>اسم اللون</label>
   <input id="colorName"
          type="text"
@@ -339,6 +343,24 @@ button { cursor: pointer; background: white; color: black; }
   </button>
 
   <div id="sizePriceMessage" style="margin-top:15px;color:white;"></div>
+      </div>
+    </details>
+
+    <details class="admin-section">
+      <summary>العروض والخصومات</summary>
+      <div class="section-body">
+        <p class="hint">اختر منتجًا أو عدة منتجات أو كل المنتجات، وحدد نوع الخصم وفترته.</p>
+        <label>اسم العرض</label><input id="promotionName" maxlength="100" placeholder="اسم العرض">
+        <label>المنتجات المشمولة</label><select id="promotionProducts" multiple size="5" style="min-height:120px;"></select>
+        <div class="form-grid">
+          <div><label>نوع الخصم</label><select id="discountType"><option value="percent">نسبة مئوية (%)</option><option value="fixed">مبلغ ثابت (جنيه)</option></select></div>
+          <div><label>قيمة الخصم</label><input id="discountValue" type="number" min="0.01" step="0.01"></div>
+          <div><label>بداية العرض</label><input id="promotionStart" type="datetime-local"></div>
+          <div><label>نهاية العرض</label><input id="promotionEnd" type="datetime-local"></div>
+        </div>
+        <button type="button" id="savePromotionBtn">حفظ العرض</button>
+        <button type="button" id="cancelPromotionEditBtn" style="display:none;">إلغاء التعديل</button>
+        <div id="promotionMessage" class="hint"></div><div id="promotionsList"></div>
       </div>
     </details>
 
@@ -910,6 +932,7 @@ async function checkSession() {
     loadInventory();
     await loadProductColors();
     await loadPaymentSettings();
+    await loadPromotions();
   }
 }
 
@@ -932,6 +955,7 @@ document.getElementById("loginBtn").onclick = async () => {
   loadInventory();
   await loadProductColors();
   await loadPaymentSettings();
+  await loadPromotions();
 };
 
 document.getElementById("refreshBtn").onclick = loadOrders;
@@ -1553,7 +1577,8 @@ async function addProductColor() {
     .insert([{
       product_name: productName,
       color_name: colorName,
-      image_path: filePath
+      image_path: filePath,
+      description: document.getElementById("productDescription").value.trim()
     }]);
 
   if (insertError) {
@@ -1619,6 +1644,13 @@ async function loadProductColors() {
     const colorInput = document.createElement("input");
     colorInput.value = item.color_name;
     colorInput.placeholder = "اسم اللون";
+
+    const descriptionInput = document.createElement("textarea");
+    descriptionInput.value = item.description || "";
+    descriptionInput.placeholder = "وصف المنتج";
+    descriptionInput.maxLength = 1200;
+    descriptionInput.rows = 3;
+    descriptionInput.style.cssText = "width:100%;max-width:100%;box-sizing:border-box;margin:8px 0;padding:10px;background:#111;color:#fff;border:1px solid #555;border-radius:6px;";
 
     const fileInput = document.createElement("input");
     fileInput.type = "file";
@@ -1745,14 +1777,18 @@ async function loadProductColors() {
         }
       }
 
+      const newDescription = descriptionInput.value.trim();
+      const { error: descriptionError } = await db.from("product_colors")
+        .update({ description: newDescription, updated_at: new Date().toISOString() })
+        .eq("product_name", item.product_name);
+      if (descriptionError) {
+        if (uploadedNewImage) await db.storage.from("product-images").remove([newPath]);
+        alert("تعذر حفظ الوصف: " + descriptionError.message);
+        saveButton.disabled = false; saveButton.textContent = "حفظ التعديلات"; return;
+      }
       const { error: updateError } = await db
         .from("product_colors")
-        .update({
-          product_name: newName,
-          color_name: newColor,
-          image_path: newPath,
-          updated_at: new Date().toISOString()
-        })
+        .update({ product_name: newName, color_name: newColor, image_path: newPath, description: newDescription, updated_at: new Date().toISOString() })
         .eq("id", item.id);
 
       if (updateError) {
@@ -1846,6 +1882,7 @@ async function loadProductColors() {
       image,
       productInput,
       colorInput,
+      descriptionInput,
       fileInput,
       saveButton,
       deleteButton
@@ -1856,6 +1893,58 @@ async function loadProductColors() {
 
   await loadSizePrices();
 }
+let editingPromotionId = null;
+function resetPromotionForm() {
+  editingPromotionId = null;
+  ["promotionName","discountValue","promotionStart","promotionEnd"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("promotionProducts").selectedIndex = -1;
+  document.getElementById("discountType").value = "percent";
+  document.getElementById("savePromotionBtn").textContent = "حفظ العرض";
+  document.getElementById("cancelPromotionEditBtn").style.display = "none";
+}
+async function loadPromotions() {
+  const msg = document.getElementById("promotionMessage"), list = document.getElementById("promotionsList"), select = document.getElementById("promotionProducts");
+  const {data: products, error: pe} = await db.from("product_colors").select("product_name");
+  if (pe) { msg.textContent = "تعذر تحميل المنتجات: " + pe.message; return; }
+  const names = [...new Set((products||[]).map(x=>String(x.product_name||"").trim()).filter(Boolean))];
+  select.innerHTML = "";
+  const all = document.createElement("option"); all.value="__ALL__"; all.textContent="كل المنتجات"; select.appendChild(all);
+  names.forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;select.appendChild(o);});
+  const {data,error}=await db.from("product_promotions").select("*").order("created_at",{ascending:false});
+  if(error){list.textContent="تعذر تحميل العروض: "+error.message;return;}
+  list.innerHTML="";
+  (data||[]).forEach(p=>{
+    const card=document.createElement("div");card.className="card";
+    const title=document.createElement("strong");title.textContent=p.name||"عرض";
+    const info=document.createElement("p");info.className="hint";
+    const scope=p.all_products?"كل المنتجات":(p.product_names||[]).join("، ");
+    info.textContent=scope+" · "+(p.discount_type==="percent"?p.discount_value+"%":"خصم "+p.discount_value+" جنيه")+" · "+new Date(p.starts_at).toLocaleString("ar-EG")+" — "+new Date(p.ends_at).toLocaleString("ar-EG")+" · "+(p.is_active?"مفعّل":"متوقف");
+    const edit=document.createElement("button");edit.textContent="تعديل";edit.onclick=()=>{
+      editingPromotionId=p.id;document.getElementById("promotionName").value=p.name||"";
+      [...select.options].forEach(o=>o.selected=p.all_products?o.value==="__ALL__":(p.product_names||[]).includes(o.value));
+      document.getElementById("discountType").value=p.discount_type;document.getElementById("discountValue").value=p.discount_value;
+      document.getElementById("promotionStart").value=new Date(p.starts_at).toISOString().slice(0,16);document.getElementById("promotionEnd").value=new Date(p.ends_at).toISOString().slice(0,16);
+      document.getElementById("savePromotionBtn").textContent="حفظ التعديلات";document.getElementById("cancelPromotionEditBtn").style.display="inline-block";
+    };
+    const toggle=document.createElement("button");toggle.textContent=p.is_active?"إيقاف":"تفعيل";toggle.onclick=async()=>{const r=await db.from("product_promotions").update({is_active:!p.is_active,updated_at:new Date().toISOString()}).eq("id",p.id);if(r.error)alert(r.error.message);else loadPromotions();};
+    const del=document.createElement("button");del.textContent="حذف";del.onclick=async()=>{if(!confirm("حذف العرض؟"))return;const r=await db.from("product_promotions").delete().eq("id",p.id);if(r.error)alert(r.error.message);else loadPromotions();};
+    card.append(title,info,edit,toggle,del);list.appendChild(card);
+  });
+  if(!(data||[]).length)list.textContent="لا توجد عروض محفوظة.";
+}
+document.getElementById("cancelPromotionEditBtn").addEventListener("click",resetPromotionForm);
+document.getElementById("savePromotionBtn").addEventListener("click",async()=>{
+  const msg=document.getElementById("promotionMessage"),selected=[...document.getElementById("promotionProducts").selectedOptions].map(o=>o.value);
+  const all=selected.includes("__ALL__"),type=document.getElementById("discountType").value,value=Number(document.getElementById("discountValue").value);
+  const start=document.getElementById("promotionStart").value,end=document.getElementById("promotionEnd").value;
+  if(!document.getElementById("promotionName").value.trim()||!selected.length||(!all&&!selected.length)||!Number.isFinite(value)||value<=0||!start||!end||new Date(end)<=new Date(start)){msg.textContent="أكمل البيانات وتأكد من أن نهاية العرض بعد بدايته.";return;}
+  if(type==="percent"&&value>100){msg.textContent="نسبة الخصم لا يمكن أن تتجاوز 100%.";return;}
+  const payload={name:document.getElementById("promotionName").value.trim(),all_products:all,product_names:all?[]:selected,discount_type:type,discount_value:value,starts_at:new Date(start).toISOString(),ends_at:new Date(end).toISOString(),is_active:true,updated_at:new Date().toISOString()};
+  msg.textContent="جاري الحفظ...";
+  const q=editingPromotionId?db.from("product_promotions").update(payload).eq("id",editingPromotionId):db.from("product_promotions").insert([payload]);
+  const {error}=await q;if(error){msg.textContent="تعذر الحفظ: "+error.message;return;}msg.textContent="تم حفظ العرض.";resetPromotionForm();loadPromotions();
+});
+
 const hoodieSizes = [
   { size: "S", id: "priceS" },
   { size: "M", id: "priceM" },
