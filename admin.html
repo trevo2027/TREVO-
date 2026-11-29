@@ -132,6 +132,103 @@ button { cursor: pointer; background: white; color: black; }
   background: #b00020;
   color: white;
 }
+/* منطقة الطلبات قابلة للتمرير أفقيًا، وعمود الإجراءات يظل ظاهرًا بجوار بداية الجدول */
+#orders {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 10px;
+}
+.orders-table {
+  width: 100%;
+  min-width: 1450px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+/* أزرار إجراءات الطلب: عمود ثابت على يمين الجدول حتى لا يختفي بسبب عرض السطر */
+.orders-table th:first-child,
+.orders-table td:first-child {
+  position: sticky;
+  right: 0;
+  width: 225px;
+  min-width: 225px;
+  max-width: 225px;
+  white-space: normal;
+}
+.orders-table th:first-child {
+  z-index: 4;
+  background: #292929;
+}
+.orders-table td:first-child {
+  z-index: 2;
+  vertical-align: middle;
+  background: #171717;
+  box-shadow: -5px 0 9px rgba(0, 0, 0, .28);
+}
+.order-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  box-sizing: border-box;
+  background: #202020;
+  border: 1px solid #555;
+  border-radius: 9px;
+}
+.orders-table .order-actions button {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 9px 8px;
+  margin: 0 !important;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .22);
+}
+.orders-table .order-actions button:hover {
+  opacity: 1;
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+.orders-table .order-actions button.action-save {
+  background: #d8d8d8;
+  color: #111;
+  border-color: #f0f0f0;
+}
+.orders-table .order-actions button.action-payment {
+  background: #267544;
+  color: #fff;
+  border-color: #43a36a;
+}
+.orders-table .order-actions button.action-delete {
+  background: #b00020;
+  color: #fff;
+  border-color: #e24a61;
+}
+.orders-table .order-actions button.action-print {
+  background: #555;
+  color: #fff;
+  border-color: #888;
+}
+.orders-table .order-actions button.action-whatsapp {
+  background: #128c55;
+  color: #fff;
+  border-color: #32bd79;
+}
+
 #statusFilter,
 #orderSearch {
   background: #202020;
@@ -460,6 +557,7 @@ table.className = "orders-table";
 table.innerHTML = `
   <thead>
     <tr>
+      <th>الإجراءات</th>
       <th>رقم الطلب</th>
       <th>العميل</th>
       <th>الهاتف</th>
@@ -473,7 +571,6 @@ table.innerHTML = `
       <th>حالة الدفع</th>
       <th>الإيصال</th>
       <th>حالة الطلب</th>
-      <th>الإجراءات</th>
     </tr>
   </thead>
   <tbody></tbody>
@@ -564,8 +661,14 @@ filteredData.forEach(order => {
   row.appendChild(statusCell);
 
   const saveCell = document.createElement("td");
+  const actionsWrap = document.createElement("div");
+  actionsWrap.className = "order-actions";
+  saveCell.appendChild(actionsWrap);
+
   const save = document.createElement("button");
-  save.textContent = "حفظ";
+  save.type = "button";
+  save.className = "action-save";
+  save.textContent = "حفظ الحالة";
 
   save.onclick = async () => {
     const { error } = await db
@@ -581,11 +684,12 @@ filteredData.forEach(order => {
     }
   };
 
-  saveCell.appendChild(save);
+  actionsWrap.appendChild(save);
 
   if (order.payment_status === "awaiting_review" || order.payment_status === "cod_pending") {
     const confirmPayment = document.createElement("button");
     confirmPayment.type = "button";
+    confirmPayment.className = "action-payment";
     confirmPayment.textContent = order.payment_status === "cod_pending" ? "تأكيد التحصيل" : "تأكيد استلام المبلغ";
     confirmPayment.style.background = "#267544";
     confirmPayment.style.color = "white";
@@ -609,11 +713,13 @@ filteredData.forEach(order => {
         loadOrders();
       }
     };
-    saveCell.appendChild(confirmPayment);
+    actionsWrap.appendChild(confirmPayment);
   }
 
 const del = document.createElement("button");
-del.textContent = "حذف";
+del.type = "button";
+del.className = "action-delete";
+del.textContent = "حذف الطلب";
 del.style.background = "#b00020";
 del.style.color = "white";
 del.style.marginRight = "8px";
@@ -634,9 +740,11 @@ del.onclick = async () => {
   }
 };
 
-saveCell.appendChild(del);
+actionsWrap.appendChild(del);
 
 const printBtn = document.createElement("button");
+printBtn.type = "button";
+printBtn.className = "action-print";
 printBtn.textContent = "طباعة الفاتورة";
 printBtn.style.background = "#555";
 printBtn.style.color = "white";
@@ -644,9 +752,11 @@ printBtn.style.marginRight = "8px";
 
 printBtn.onclick = () => printInvoice(order);
 
-saveCell.appendChild(printBtn);
+actionsWrap.appendChild(printBtn);
 
 const whatsappBtn = document.createElement("button");
+whatsappBtn.type = "button";
+whatsappBtn.className = "action-whatsapp";
 whatsappBtn.textContent = "واتساب";
 whatsappBtn.style.background = "#25D366";
 whatsappBtn.style.color = "white";
@@ -676,9 +786,10 @@ whatsappBtn.onclick = () => {
   );
 };
 
-saveCell.appendChild(whatsappBtn);
+actionsWrap.appendChild(whatsappBtn);
 
-row.appendChild(saveCell);
+// ضع عمود الإجراءات أولًا ليظهر على يمين الجدول، حتى على الشاشات الضيقة.
+  row.insertBefore(saveCell, row.firstChild);
 
   tbody.appendChild(row);
 });
