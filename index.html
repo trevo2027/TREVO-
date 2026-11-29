@@ -69,6 +69,11 @@
     .auth-panel[hidden] { display:none !important; }
     .auth-switch { color:#e6e6e6; text-decoration:underline; text-underline-offset:3px; cursor:pointer; background:none; border:0; padding:9px 0; width:100%; margin-top:8px; }
     .auth-help { color:#999; font-size:12px; line-height:1.7; margin:8px 0; }
+    .customer-orders-panel { margin-top:16px; padding:16px; border:1px solid #3b3b3b; border-radius:10px; background:#101010; }
+    .customer-order-card { padding:13px; margin-top:10px; border:1px solid #383838; border-radius:8px; background:#181818; }
+    .customer-order-state { margin-top:8px; color:#bbb; font-size:13px; line-height:1.8; }
+    .customer-cancel-btn { width:auto; padding:10px 16px; margin-top:10px; border:1px solid #9a4545; border-radius:7px; background:#721e1e; color:#fff; font-weight:bold; }
+    .customer-cancel-btn:disabled { opacity:.55; cursor:not-allowed; }
     @media (max-width:650px) {
       header { padding:14px 4%; }
       .logo { font-size:24px; }
@@ -119,6 +124,7 @@
       </div>
       <div id="cartItems"><div class="cart-empty">السلة فارغة حاليًا.</div></div>
       <div class="cart-total"><span>الإجمالي</span><span id="cartTotal">0 جنيه</span></div>
+      <button type="button" class="checkout-btn" id="cartCheckoutBtn">متابعة لإتمام الطلب</button>
     </section>
 
     <section class="checkout-panel">
@@ -165,18 +171,21 @@
             <strong id="paymentInstructionsTitle">بيانات التحويل</strong>
             <div id="paymentDestination" style="margin-top:6px;overflow-wrap:anywhere;"></div>
             <div id="paymentAccountName" class="muted"></div>
-            <p class="muted" style="margin-bottom:0;">حوّل إجمالي السلة، ثم اكتب الرقم المرجعي وارفع صورة الإيصال. سيتم مراجعة التحويل يدويًا قبل تأكيد الدفع.</p>
+            <p class="muted" style="margin-bottom:0;">حوّل إجمالي السلة، ثم ارفع لقطة شاشة لإيصال التحويل. سيتم مراجعة التحويل يدويًا قبل تأكيد الدفع.</p>
           </div>
           <div class="full" id="paymentProofFields" style="display:none;">
-            <label class="field-label" for="paymentReference">الرقم المرجعي للتحويل</label>
-            <input id="paymentReference" type="text" maxlength="100" placeholder="اكتب رقم العملية أو المرجع">
-            <label class="field-label" for="paymentProof">إيصال التحويل (صورة أو PDF، بحد أقصى 5 ميجابايت)</label>
-            <input id="paymentProof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
+            <label class="field-label" for="paymentProof">لقطة شاشة لإيصال التحويل (JPG أو PNG أو WEBP، بحد أقصى 5 ميجابايت)</label>
+            <input id="paymentProof" type="file" accept="image/jpeg,image/png,image/webp">
           </div>
         </div>
         <button id="checkoutBtn" class="checkout-btn" type="submit">تأكيد الطلب</button>
       </form>
       <div id="checkoutResult" aria-live="polite"></div>
+      <section id="customerOrdersPanel" class="customer-orders-panel" hidden aria-live="polite">
+        <h3 style="margin:0 0 8px;">متابعة طلباتك</h3>
+        <p class="muted" style="margin:0;">يمكنك إلغاء الطلب طالما حالته «جديد». بعد بدء التجهيز لن يكون الإلغاء متاحًا.</p>
+        <div id="customerOrdersList"></div>
+      </section>
       <p class="note">الدفع عند الاستلام أو التحويل عبر InstaPay أو Vodafone Cash | الشحن لجميع محافظات مصر</p>
     </section>
   </main>
@@ -261,6 +270,111 @@
     let cart = readCart();
     let currentSession = null;
     let paymentSettings = { instapay_address: "", vodafone_cash_number: "", account_name: "" };
+    const CUSTOMER_CHECKOUTS_KEY = "trevo_customer_checkouts_v1";
+    let customerCheckouts = readCustomerCheckouts();
+
+    function readCustomerCheckouts() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(CUSTOMER_CHECKOUTS_KEY) || "[]");
+        return Array.isArray(stored) ? stored.filter(item =>
+          item && typeof item.checkoutId === "string" && /^[0-9a-f-]{36}$/i.test(item.checkoutId) &&
+          typeof item.tokenHash === "string" && /^[0-9a-f]{64}$/i.test(item.tokenHash)
+        ) : [];
+      } catch (_) { return []; }
+    }
+
+    function saveCustomerCheckouts() {
+      try {
+        localStorage.setItem(CUSTOMER_CHECKOUTS_KEY, JSON.stringify(customerCheckouts));
+      } catch (error) {
+        console.warn("تعذر حفظ متابعة الطلبات على هذا الجهاز:", error);
+      }
+    }
+
+    async function createCustomerCancelTokenHash() {
+      if (!window.crypto?.getRandomValues || !window.crypto?.subtle) {
+        throw new Error("المتصفح لا يدعم إنشاء رمز إلغاء آمن. افتح الموقع عبر HTTPS ثم حاول مرة أخرى.");
+      }
+      const randomBytes = new Uint8Array(32);
+      window.crypto.getRandomValues(randomBytes);
+      const digest = await window.crypto.subtle.digest("SHA-256", randomBytes);
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function renderCustomerCheckouts() {
+      const panel = document.getElementById("customerOrdersPanel");
+      const list = document.getElementById("customerOrdersList");
+      if (!panel || !list) return;
+      panel.hidden = customerCheckouts.length === 0;
+      list.innerHTML = "";
+      if (!customerCheckouts.length) return;
+
+      for (const checkout of customerCheckouts) {
+        const card = document.createElement("div");
+        card.className = "customer-order-card";
+        const heading = document.createElement("strong");
+        heading.textContent = "طلب من TREVO — " + (checkout.createdAt ? new Date(checkout.createdAt).toLocaleString("ar-EG") : "طلب سابق");
+        const details = document.createElement("div");
+        details.className = "muted";
+        details.textContent = (checkout.itemCount || 1) + " صنف · الإجمالي " + Number(checkout.total || 0).toLocaleString("en-US") + " جنيه";
+        const state = document.createElement("div");
+        state.className = "customer-order-state";
+        state.textContent = "جارٍ التحقق من حالة الطلب...";
+        card.append(heading, details, state);
+        list.appendChild(card);
+
+        const { data, error } = await db.rpc("get_customer_checkout_state", {
+          p_checkout_id: checkout.checkoutId,
+          p_token_hash: checkout.tokenHash
+        });
+        if (error) {
+          state.textContent = "تعذر التحقق من حالة الطلب حاليًا. حدّث الصفحة وحاول مرة أخرى.";
+          continue;
+        }
+
+        if (data === "cancelled") {
+          state.textContent = "تم إلغاء هذا الطلب بنجاح.";
+        } else if (data === "locked") {
+          state.textContent = "تم بدء تجهيز طلبك؛ لم يعد الإلغاء متاحًا.";
+        } else if (data === "new") {
+          state.textContent = "طلبك ما زال جديدًا ويمكنك إلغاؤه قبل بدء التجهيز.";
+          const cancelButton = document.createElement("button");
+          cancelButton.type = "button";
+          cancelButton.className = "customer-cancel-btn";
+          cancelButton.textContent = "إلغاء الطلب";
+          cancelButton.addEventListener("click", async () => {
+            if (!confirm("هل أنت متأكد من إلغاء هذا الطلب؟ سيتم إلغاء جميع المنتجات الموجودة في نفس الطلب.")) return;
+            cancelButton.disabled = true;
+            cancelButton.textContent = "جارٍ إلغاء الطلب...";
+            const result = await db.rpc("cancel_customer_checkout", {
+              p_checkout_id: checkout.checkoutId,
+              p_token_hash: checkout.tokenHash
+            });
+            if (result.error) {
+              alert("تعذر إلغاء الطلب: " + result.error.message);
+              cancelButton.disabled = false;
+              cancelButton.textContent = "إلغاء الطلب";
+              return;
+            }
+            if (result.data === "cancelled" || result.data === "already_cancelled") {
+              state.textContent = "تم إلغاء هذا الطلب بنجاح، وتم تحديث المخزون.";
+              cancelButton.remove();
+              await loadProducts();
+            } else if (result.data === "locked") {
+              state.textContent = "تم بدء تجهيز طلبك بالفعل؛ لم يعد الإلغاء متاحًا.";
+              cancelButton.remove();
+            } else {
+              state.textContent = "تعذر التحقق من الطلب. حدّث الصفحة أو تواصل مع المتجر.";
+              cancelButton.disabled = false;
+              cancelButton.textContent = "إلغاء الطلب";
+            }
+          });
+          card.appendChild(cancelButton);
+        } else {
+          state.textContent = "تعذر العثور على بيانات متابعة هذا الطلب على هذا الجهاز.";
+        }
+      }
+    }
 
     function readCart() {
       try {
@@ -743,7 +857,6 @@
       const online = method === "instapay" || method === "vodafone_cash";
       instructions.style.display = online ? "block" : "none";
       proofFields.style.display = online ? "block" : "none";
-      document.getElementById("paymentReference").required = online;
       document.getElementById("paymentProof").required = online;
 
       if (method === "instapay") {
@@ -771,8 +884,7 @@
       const allowed = {
         "image/jpeg": "jpg",
         "image/png": "png",
-        "image/webp": "webp",
-        "application/pdf": "pdf"
+        "image/webp": "webp"
       };
       return allowed[file.type] || null;
     }
@@ -795,12 +907,11 @@
       }
 
       const paymentMethod = document.getElementById("paymentMethod").value;
-      const paymentReference = document.getElementById("paymentReference").value.trim();
       const paymentProofFile = document.getElementById("paymentProof").files[0];
       const isOnlinePayment = paymentMethod === "instapay" || paymentMethod === "vodafone_cash";
       if (isOnlinePayment) {
-        if (!paymentReference || !paymentProofFile) {
-          checkoutResult.textContent = "اكتب الرقم المرجعي وارفع إيصال التحويل لإتمام الدفع الإلكتروني.";
+        if (!paymentProofFile) {
+          checkoutResult.textContent = "ارفع لقطة شاشة لإيصال التحويل لإتمام الدفع الإلكتروني.";
           return;
         }
         if (!safeFileExtension(paymentProofFile)) {
@@ -842,10 +953,12 @@
       const checkoutId = makeCheckoutId();
       const orderTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
       let paymentProofPath = null;
+      let customerCancelTokenHash = null;
 
       checkoutBtn.disabled = true;
       checkoutBtn.textContent = isOnlinePayment ? "جاري رفع الإيصال وتسجيل الطلب..." : "جاري تسجيل الطلب...";
       try {
+        customerCancelTokenHash = await createCustomerCancelTokenHash();
         if (isOnlinePayment) {
           const extension = safeFileExtension(paymentProofFile);
           paymentProofPath = "receipts/" + checkoutId + "/" + Date.now() + "." + extension;
@@ -874,15 +987,26 @@
           status: "Pending",
           payment_method: paymentMethod,
           payment_status: isOnlinePayment ? "awaiting_review" : "cod_pending",
-          payment_reference: isOnlinePayment ? paymentReference : null,
-          payment_proof_path: paymentProofPath
+          payment_proof_path: paymentProofPath,
+          customer_cancel_token_hash: customerCancelTokenHash
         }));
 
         const { error } = await db.from("orders").insert(rows);
         if (error) throw error;
+        customerCheckouts = customerCheckouts.filter(item => item.checkoutId !== checkoutId);
+        customerCheckouts.unshift({
+          checkoutId,
+          tokenHash: customerCancelTokenHash,
+          createdAt: new Date().toISOString(),
+          total: orderTotal,
+          itemCount: cart.length
+        });
+        customerCheckouts = customerCheckouts.slice(0, 20);
+        saveCustomerCheckouts();
         checkoutResult.textContent = isOnlinePayment
           ? "تم استلام طلبك وإيصال التحويل ❤️ الدفع الآن بانتظار المراجعة اليدوية. إجمالي الطلب: " + orderTotal + " جنيه."
           : "تم استلام طلبك بنجاح ❤️ إجمالي الطلب: " + orderTotal + " جنيه. الدفع عند الاستلام.";
+        await renderCustomerCheckouts();
         cart = [];
         saveCart();
         renderCart();
@@ -975,6 +1099,13 @@
     document.getElementById("closeAuthBtn").addEventListener("click", closeAuth);
     authBackdrop.addEventListener("click", event => { if (event.target === authBackdrop) closeAuth(); });
     document.getElementById("cartJumpBtn").addEventListener("click", () => document.getElementById("cartSection").scrollIntoView({ behavior: "smooth" }));
+    document.getElementById("cartCheckoutBtn").addEventListener("click", () => {
+      if (!cart.length) {
+        alert("السلة فارغة. أضف منتجًا أولًا.");
+        return;
+      }
+      document.querySelector(".checkout-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
 
     document.getElementById("showSignUpBtn").addEventListener("click", () => showAuthPanel("signup"));
     document.getElementById("showSignInBtn").addEventListener("click", () => showAuthPanel("signin"));
@@ -1196,6 +1327,7 @@
     });
 
     renderCart();
+    renderCustomerCheckouts();
     loadProducts();
     loadPublicPaymentSettings();
   </script>
