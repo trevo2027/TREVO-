@@ -44,6 +44,27 @@
     .panel { background: #141414; border: 1px solid #303030; border-radius: 12px; padding: 22px; margin: 16px 0; }
     h2 { font-size: 23px; margin: 0 0 10px; }
     p { color: #bbb; margin: 8px 0; }
+    .product-description-box {
+      margin-top: 16px;
+      padding: 18px 20px;
+      background: #0d0d0d;
+      border: 1px solid #414141;
+      border-right: 4px solid #bdbdbd;
+      border-radius: 10px;
+    }
+    .product-description-heading {
+      margin: 0 0 8px;
+      color: #f2f2f2;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .product-description-text {
+      margin: 0;
+      color: #c8c8c8;
+      line-height: 2;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
     .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
     .feature { padding: 15px; border: 1px solid #333; border-radius: 9px; background: #101010; color: #ddd; text-align: center; }
     .faq-item + .faq-item { border-top: 1px solid #333; margin-top: 14px; padding-top: 14px; }
@@ -75,8 +96,11 @@
 
   <main class="content">
     <section class="panel">
-      <h2>هودي رجالي من TREVO</h2>
-      <p id="productDescriptionContent" aria-live="polite">جاري تحميل تفاصيل المنتج...</p>
+      <h2>تفاصيل المنتج</h2>
+      <div class="product-description-box">
+        <div class="product-description-heading">وصف TREVO HOODIE</div>
+        <p id="productDescriptionContent" class="product-description-text" aria-live="polite">جاري تحميل تفاصيل المنتج...</p>
+      </div>
       <div class="features" aria-label="مميزات المنتج">
         <div class="feature">تصميم بسيط وسهل التنسيق</div>
         <div class="feature">اهتمام بالخامات والتشطيب</div>
