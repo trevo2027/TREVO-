@@ -47,6 +47,10 @@ input, button, select {
   gap: 10px;
 }
 .hint { color: #aaa; font-size: 13px; margin: 7px 0 12px; }
+.shipping-rates-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:12px 0; }
+.shipping-rate-item { min-width:0; padding:10px; border:1px solid #444; border-radius:8px; background:#171717; }
+.shipping-rate-item label { display:block; color:#ddd; font-size:13px; margin-bottom:5px; }
+.shipping-rate-item input { width:100%; max-width:none; box-sizing:border-box; }
 input { width: 90%; max-width: 350px; }
 button { cursor: pointer; background: white; color: black; }
 .card {
@@ -374,9 +378,118 @@ button { cursor: pointer; background: white; color: black; }
         <input id="vodafoneCashNumber" type="tel" maxlength="30" placeholder="رقم المحفظة لاستلام التحويل">
         <label for="paymentAccountName">اسم صاحب الحساب (اختياري)</label>
         <input id="paymentAccountName" type="text" maxlength="120" placeholder="اسم صاحب الحساب">
-        <label for="shippingFee">سعر الشحن الموحد لجميع المحافظات (جنيه)</label>
-        <input id="shippingFee" type="number" min="0" step="0.01" value="0" placeholder="مثال: 60">
-        <p class="hint">سيُضاف سعر الشحن مرة واحدة لكل طلب، ويظهر للعميل في السلة قبل التأكيد.</p>
+        <p class="hint">حدد سعر الشحن لكل محافظة بشكل مستقل. سيتم إضافة سعر المحافظة المختارة مرة واحدة فقط على إجمالي الطلب.</p>
+        <div class="shipping-rates-grid" id="shippingRatesGrid">
+          <div class="shipping-rate-item">
+            <label for="shippingRate0">القاهرة (جنيه)</label>
+            <input id="shippingRate0" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن القاهرة">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate1">الجيزة (جنيه)</label>
+            <input id="shippingRate1" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن الجيزة">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate2">الإسكندرية (جنيه)</label>
+            <input id="shippingRate2" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن الإسكندرية">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate3">القليوبية (جنيه)</label>
+            <input id="shippingRate3" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن القليوبية">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate4">الشرقية (جنيه)</label>
+            <input id="shippingRate4" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن الشرقية">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate5">الدقهلية (جنيه)</label>
+            <input id="shippingRate5" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن الدقهلية">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate6">الغربية (جنيه)</label>
+            <input id="shippingRate6" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن الغربية">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate7">المنوفية (جنيه)</label>
+            <input id="shippingRate7" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن المنوفية">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate8">البحيرة (جنيه)</label>
+            <input id="shippingRate8" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن البحيرة">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate9">كفر الشيخ (جنيه)</label>
+            <input id="shippingRate9" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن كفر الشيخ">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate10">دمياط (جنيه)</label>
+            <input id="shippingRate10" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن دمياط">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate11">بورسعيد (جنيه)</label>
+            <input id="shippingRate11" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن بورسعيد">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate12">الإسماعيلية (جنيه)</label>
+            <input id="shippingRate12" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن الإسماعيلية">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate13">السويس (جنيه)</label>
+            <input id="shippingRate13" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن السويس">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate14">شمال سيناء (جنيه)</label>
+            <input id="shippingRate14" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن شمال سيناء">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate15">جنوب سيناء (جنيه)</label>
+            <input id="shippingRate15" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن جنوب سيناء">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate16">الفيوم (جنيه)</label>
+            <input id="shippingRate16" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن الفيوم">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate17">بني سويف (جنيه)</label>
+            <input id="shippingRate17" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن بني سويف">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate18">المنيا (جنيه)</label>
+            <input id="shippingRate18" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن المنيا">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate19">أسيوط (جنيه)</label>
+            <input id="shippingRate19" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن أسيوط">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate20">سوهاج (جنيه)</label>
+            <input id="shippingRate20" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن سوهاج">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate21">قنا (جنيه)</label>
+            <input id="shippingRate21" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن قنا">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate22">الأقصر (جنيه)</label>
+            <input id="shippingRate22" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن الأقصر">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate23">أسوان (جنيه)</label>
+            <input id="shippingRate23" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن أسوان">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate24">البحر الأحمر (جنيه)</label>
+            <input id="shippingRate24" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن البحر الأحمر">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate25">الوادي الجديد (جنيه)</label>
+            <input id="shippingRate25" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن الوادي الجديد">
+          </div>
+          <div class="shipping-rate-item">
+            <label for="shippingRate26">مطروح (جنيه)</label>
+            <input id="shippingRate26" type="number" min="0" step="0.01" inputmode="decimal" placeholder="سعر شحن مطروح">
+          </div>
+        </div>
+        <p class="hint">اكتب 0 للشحن المجاني. يجب إدخال سعر لكل المحافظات قبل الحفظ.</p>
         <button type="button" id="savePaymentSettingsBtn">حفظ بيانات الدفع والشحن</button>
         <div id="paymentSettingsMessage" class="hint" aria-live="polite"></div>
       </div>
@@ -496,6 +609,7 @@ button { cursor: pointer; background: white; color: black; }
 </div>
 <script>
 const SUPABASE_URL = "https://usrnlyxaciglihfpexhf.supabase.co";
+const SHIPPING_GOVERNORATES = ["القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الشرقية", "الدقهلية", "الغربية", "المنوفية", "البحيرة", "كفر الشيخ", "دمياط", "بورسعيد", "الإسماعيلية", "السويس", "شمال سيناء", "جنوب سيناء", "الفيوم", "بني سويف", "المنيا", "أسيوط", "سوهاج", "قنا", "الأقصر", "أسوان", "البحر الأحمر", "الوادي الجديد", "مطروح"];
 const SUPABASE_KEY = "sb_publishable_M-BMv5uIKoTmanA-XDXKZA_uU--Zujv";
 
 const db = window.supabase.createClient(
@@ -889,7 +1003,7 @@ async function loadPaymentSettings() {
   const message = document.getElementById("paymentSettingsMessage");
   const { data, error } = await db
     .from("store_payment_settings")
-    .select("instapay_address, vodafone_cash_number, account_name, shipping_fee")
+    .select("instapay_address, vodafone_cash_number, account_name, shipping_fee, shipping_rates")
     .eq("id", 1)
     .maybeSingle();
   if (error) {
@@ -899,7 +1013,12 @@ async function loadPaymentSettings() {
   document.getElementById("instapayAddress").value = data?.instapay_address || "";
   document.getElementById("vodafoneCashNumber").value = data?.vodafone_cash_number || "";
   document.getElementById("paymentAccountName").value = data?.account_name || "";
-  document.getElementById("shippingFee").value = Number(data?.shipping_fee || 0);
+  const savedRates = data?.shipping_rates && typeof data.shipping_rates === "object" ? data.shipping_rates : {};
+  const legacyRate = Number(data?.shipping_fee || 0);
+  SHIPPING_GOVERNORATES.forEach((governorate, index) => {
+    const rate = Object.prototype.hasOwnProperty.call(savedRates, governorate) ? savedRates[governorate] : legacyRate;
+    document.getElementById("shippingRate" + index).value = Number(rate || 0);
+  });
 }
 
 async function savePaymentSettings() {
@@ -907,26 +1026,32 @@ async function savePaymentSettings() {
   const instapayAddress = document.getElementById("instapayAddress").value.trim();
   const vodafoneCashNumber = document.getElementById("vodafoneCashNumber").value.trim();
   const accountName = document.getElementById("paymentAccountName").value.trim();
-  const shippingFeeRaw = document.getElementById("shippingFee").value.trim();
-  const shippingFee = Number(shippingFeeRaw);
-  if (shippingFeeRaw === "" || !Number.isFinite(shippingFee) || shippingFee < 0) {
-    message.textContent = "أدخل سعر شحن صحيحًا، ولا يمكن أن يكون أقل من صفر.";
-    return;
+  const shippingRates = {};
+  for (const [index, governorate] of SHIPPING_GOVERNORATES.entries()) {
+    const raw = document.getElementById("shippingRate" + index).value.trim();
+    const rate = Number(raw);
+    if (raw === "" || !Number.isFinite(rate) || rate < 0) {
+      message.textContent = "أدخل سعر شحن صحيحًا لمحافظة " + governorate + ". يمكن كتابة 0 للشحن المجاني.";
+      document.getElementById("shippingRate" + index).focus();
+      return;
+    }
+    shippingRates[governorate] = Math.round(rate * 100) / 100;
   }
-  message.textContent = "جاري حفظ بيانات الدفع والشحن...";
+  message.textContent = "جاري حفظ بيانات الدفع وأسعار شحن المحافظات...";
   const { error } = await db.from("store_payment_settings").upsert({
     id: 1,
     instapay_address: instapayAddress,
     vodafone_cash_number: vodafoneCashNumber,
     account_name: accountName,
-    shipping_fee: shippingFee,
+    shipping_fee: Number(shippingRates["القاهرة"] || 0),
+    shipping_rates: shippingRates,
     updated_at: new Date().toISOString()
   }, { onConflict: "id" });
   if (error) {
     message.textContent = "تعذر حفظ بيانات الدفع: " + error.message;
     return;
   }
-  message.textContent = "تم حفظ بيانات الدفع والشحن. سيظهر سعر الشحن للعملاء بعد تحديث المتجر."; 
+  message.textContent = "تم حفظ أسعار الشحن لكل المحافظات. ستظهر تكلفة المحافظة المختارة للعملاء بعد تحديث المتجر."; 
 }
 
 document.getElementById("savePaymentSettingsBtn").addEventListener("click", savePaymentSettings);

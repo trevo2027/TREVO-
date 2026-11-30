@@ -213,7 +213,7 @@
         <p class="muted" style="margin:0;">يمكنك إلغاء الطلب طالما حالته «جديد». بعد بدء التجهيز لن يكون الإلغاء متاحًا.</p>
         <div id="customerOrdersList"></div>
       </section>
-      <p class="note">الدفع عند الاستلام أو التحويل عبر InstaPay أو Vodafone Cash | قيمة الشحن تُحدد من المتجر وتظهر في السلة قبل تأكيد الطلب.</p>
+      <p class="note">الدفع عند الاستلام أو التحويل عبر InstaPay أو Vodafone Cash | قيمة الشحن تختلف حسب المحافظة وتظهر في السلة قبل تأكيد الطلب.</p>
     </section>
   </main>
 
@@ -297,7 +297,7 @@
     let activePromotions = [];
     let cart = readCart();
     let currentSession = null;
-    let paymentSettings = { instapay_address: "", vodafone_cash_number: "", account_name: "", shipping_fee: 0 };
+    let paymentSettings = { instapay_address: "", vodafone_cash_number: "", account_name: "", shipping_fee: 0, shipping_rates: {} };
     const CUSTOMER_CHECKOUTS_KEY = "trevo_customer_checkouts_v1";
     let customerCheckouts = readCustomerCheckouts();
 
@@ -822,16 +822,30 @@
       }
     }
 
+    function getShippingFee(governorate, settings = paymentSettings) {
+      if (!governorate) return 0;
+      const rates = settings?.shipping_rates && typeof settings.shipping_rates === "object"
+        ? settings.shipping_rates
+        : {};
+      if (Object.prototype.hasOwnProperty.call(rates, governorate)) {
+        const rate = Number(rates[governorate]);
+        return Number.isFinite(rate) && rate >= 0 ? rate : 0;
+      }
+      const fallback = Number(settings?.shipping_fee || 0);
+      return Number.isFinite(fallback) && fallback >= 0 ? fallback : 0;
+    }
+
     function renderCart() {
       cartItemsElement.innerHTML = "";
       const totalQuantity = cart.reduce((sum, item) => sum + item.quantity, 0);
       const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
-      const shipping = cart.length ? Math.max(0, Number(paymentSettings.shipping_fee) || 0) : 0;
+      const selectedGovernorate = document.getElementById("governorate")?.value || "";
+      const shipping = cart.length && selectedGovernorate ? getShippingFee(selectedGovernorate) : 0;
       const total = subtotal + shipping;
       cartCountElement.textContent = String(totalQuantity);
       document.getElementById("cartSummary").textContent = totalQuantity + " قطع";
       document.getElementById("cartSubtotal").textContent = subtotal.toLocaleString("en-US") + " جنيه";
-      document.getElementById("cartShipping").textContent = shipping.toLocaleString("en-US") + " جنيه";
+      document.getElementById("cartShipping").textContent = !cart.length ? "0 جنيه" : (!selectedGovernorate ? "اختر المحافظة" : shipping.toLocaleString("en-US") + " جنيه");
       cartTotalElement.textContent = total.toLocaleString("en-US") + " جنيه";
 
       if (!cart.length) {
@@ -876,6 +890,8 @@
       });
     }
 
+    document.getElementById("governorate").addEventListener("change", renderCart);
+
     function changeCartQuantity(key, delta) {
       const item = cart.find(line => line.key === key);
       if (!item) return;
@@ -897,7 +913,7 @@
     async function loadPublicPaymentSettings() {
       const { data, error } = await db
         .from("store_payment_settings")
-        .select("instapay_address, vodafone_cash_number, account_name, shipping_fee")
+        .select("instapay_address, vodafone_cash_number, account_name, shipping_fee, shipping_rates")
         .eq("id", 1)
         .maybeSingle();
 
@@ -908,7 +924,7 @@
         return;
       }
 
-      paymentSettings = { ...paymentSettings, ...(data || {}), shipping_fee: Math.max(0, Number(data?.shipping_fee) || 0) };
+      paymentSettings = { ...paymentSettings, ...(data || {}), shipping_fee: Math.max(0, Number(data?.shipping_fee) || 0), shipping_rates: data?.shipping_rates && typeof data.shipping_rates === "object" ? data.shipping_rates : {} };
       updatePaymentMethodUI();
       renderCart();
     }
@@ -1034,7 +1050,7 @@
       saveCart(); renderCart();
       const { data: latestStoreSettings, error: shippingSettingsError } = await db
         .from("store_payment_settings")
-        .select("shipping_fee")
+        .select("shipping_fee, shipping_rates")
         .eq("id", 1)
         .maybeSingle();
       if (shippingSettingsError) {
@@ -1042,8 +1058,11 @@
         return;
       }
       paymentSettings.shipping_fee = Math.max(0, Number(latestStoreSettings?.shipping_fee) || 0);
+      paymentSettings.shipping_rates = latestStoreSettings?.shipping_rates && typeof latestStoreSettings.shipping_rates === "object"
+        ? latestStoreSettings.shipping_rates
+        : {};
       const checkoutSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-      const shippingFee = cart.length ? paymentSettings.shipping_fee : 0;
+      const shippingFee = cart.length ? getShippingFee(governorate) : 0;
       const orderTotal = checkoutSubtotal + shippingFee;
       renderCart();
       const checkoutId = makeCheckoutId();
