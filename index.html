@@ -123,6 +123,7 @@
   <header>
     <div class="logo">TREVO</div>
     <div class="header-actions">
+      <a class="header-btn" href="track-order.html" style="text-decoration:none;display:inline-flex;align-items:center;">متابعة طلب</a>
       <button type="button" class="header-btn" id="loginOpenBtn">تسجيل الدخول</button>
       <button type="button" class="header-btn primary" id="cartJumpBtn">السلة <span class="cart-count" id="cartCount">0</span></button>
     </div>
@@ -147,7 +148,9 @@
         <span class="muted" id="cartSummary">0 منتجات</span>
       </div>
       <div id="cartItems"><div class="cart-empty">السلة فارغة حاليًا.</div></div>
-      <div class="cart-total"><span>الإجمالي</span><span id="cartTotal">0 جنيه</span></div>
+      <div class="cart-total" style="font-size:15px;font-weight:normal;"><span>قيمة المنتجات</span><span id="cartSubtotal">0 جنيه</span></div>
+      <div class="cart-total" style="font-size:15px;font-weight:normal;"><span>الشحن</span><span id="cartShipping">0 جنيه</span></div>
+      <div class="cart-total"><span>الإجمالي شامل الشحن</span><span id="cartTotal">0 جنيه</span></div>
       <button type="button" class="checkout-btn" id="cartCheckoutBtn">متابعة لإتمام الطلب</button>
     </section>
 
@@ -195,7 +198,7 @@
             <strong id="paymentInstructionsTitle">بيانات التحويل</strong>
             <div id="paymentDestination" style="margin-top:6px;overflow-wrap:anywhere;"></div>
             <div id="paymentAccountName" class="muted"></div>
-            <p class="muted" style="margin-bottom:0;">حوّل إجمالي السلة، ثم ارفع لقطة شاشة لإيصال التحويل. سيتم مراجعة التحويل يدويًا قبل تأكيد الدفع.</p>
+            <p class="muted" style="margin-bottom:0;">حوّل إجمالي المنتجات والشحن الظاهر في السلة، ثم ارفع لقطة شاشة لإيصال التحويل. سيتم مراجعة التحويل يدويًا قبل تأكيد الدفع.</p>
           </div>
           <div class="full" id="paymentProofFields" style="display:none;">
             <label class="field-label" for="paymentProof">لقطة شاشة لإيصال التحويل (JPG أو PNG أو WEBP، بحد أقصى 5 ميجابايت)</label>
@@ -210,7 +213,7 @@
         <p class="muted" style="margin:0;">يمكنك إلغاء الطلب طالما حالته «جديد». بعد بدء التجهيز لن يكون الإلغاء متاحًا.</p>
         <div id="customerOrdersList"></div>
       </section>
-      <p class="note">الدفع عند الاستلام أو التحويل عبر InstaPay أو Vodafone Cash | الشحن لجميع محافظات مصر</p>
+      <p class="note">الدفع عند الاستلام أو التحويل عبر InstaPay أو Vodafone Cash | قيمة الشحن تُحدد من المتجر وتظهر في السلة قبل تأكيد الطلب.</p>
     </section>
   </main>
 
@@ -294,7 +297,7 @@
     let activePromotions = [];
     let cart = readCart();
     let currentSession = null;
-    let paymentSettings = { instapay_address: "", vodafone_cash_number: "", account_name: "" };
+    let paymentSettings = { instapay_address: "", vodafone_cash_number: "", account_name: "", shipping_fee: 0 };
     const CUSTOMER_CHECKOUTS_KEY = "trevo_customer_checkouts_v1";
     let customerCheckouts = readCustomerCheckouts();
 
@@ -822,9 +825,13 @@
     function renderCart() {
       cartItemsElement.innerHTML = "";
       const totalQuantity = cart.reduce((sum, item) => sum + item.quantity, 0);
-      const total = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+      const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+      const shipping = cart.length ? Math.max(0, Number(paymentSettings.shipping_fee) || 0) : 0;
+      const total = subtotal + shipping;
       cartCountElement.textContent = String(totalQuantity);
       document.getElementById("cartSummary").textContent = totalQuantity + " قطع";
+      document.getElementById("cartSubtotal").textContent = subtotal.toLocaleString("en-US") + " جنيه";
+      document.getElementById("cartShipping").textContent = shipping.toLocaleString("en-US") + " جنيه";
       cartTotalElement.textContent = total.toLocaleString("en-US") + " جنيه";
 
       if (!cart.length) {
@@ -890,18 +897,20 @@
     async function loadPublicPaymentSettings() {
       const { data, error } = await db
         .from("store_payment_settings")
-        .select("instapay_address, vodafone_cash_number, account_name")
+        .select("instapay_address, vodafone_cash_number, account_name, shipping_fee")
         .eq("id", 1)
         .maybeSingle();
 
       if (error) {
-        console.warn("تعذر تحميل بيانات الدفع:", error.message);
+        console.warn("تعذر تحميل إعدادات الدفع والشحن:", error.message);
         updatePaymentMethodUI();
+        renderCart();
         return;
       }
 
-      paymentSettings = data || paymentSettings;
+      paymentSettings = { ...paymentSettings, ...(data || {}), shipping_fee: Math.max(0, Number(data?.shipping_fee) || 0) };
       updatePaymentMethodUI();
+      renderCart();
     }
 
     function updatePaymentMethodUI() {
@@ -1023,8 +1032,21 @@
       activePromotions=latestPromotions||[];
       cart.forEach(item=>{const base=priceFor(item.product_name,item.product_size);if(base!==null)item.price=discountedPrice(base,promotionFor(item.product_name));});
       saveCart(); renderCart();
+      const { data: latestStoreSettings, error: shippingSettingsError } = await db
+        .from("store_payment_settings")
+        .select("shipping_fee")
+        .eq("id", 1)
+        .maybeSingle();
+      if (shippingSettingsError) {
+        checkoutResult.textContent = "تعذر التحقق من سعر الشحن الحالي. حاول مرة أخرى.";
+        return;
+      }
+      paymentSettings.shipping_fee = Math.max(0, Number(latestStoreSettings?.shipping_fee) || 0);
+      const checkoutSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+      const shippingFee = cart.length ? paymentSettings.shipping_fee : 0;
+      const orderTotal = checkoutSubtotal + shippingFee;
+      renderCart();
       const checkoutId = makeCheckoutId();
-      const orderTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
       let paymentProofPath = null;
       let customerCancelTokenHash = null;
 
@@ -1045,8 +1067,9 @@
           if (uploadError) throw new Error("تعذر رفع إيصال التحويل: " + uploadError.message);
         }
 
-        const rows = cart.map(item => ({
+        const rows = cart.map((item, index) => ({
           checkout_id: checkoutId,
+          shipping_fee: index === 0 ? shippingFee : 0,
           customer_name: customerName,
           customer_phone: customerPhone,
           governorate,
@@ -1076,9 +1099,12 @@
         });
         customerCheckouts = customerCheckouts.slice(0, 20);
         saveCustomerCheckouts();
-        checkoutResult.textContent = isOnlinePayment
-          ? "تم استلام طلبك وإيصال التحويل ❤️ الدفع الآن بانتظار المراجعة اليدوية. إجمالي الطلب: " + orderTotal + " جنيه."
-          : "تم استلام طلبك بنجاح ❤️ إجمالي الطلب: " + orderTotal + " جنيه. الدفع عند الاستلام.";
+        checkoutResult.innerHTML = (isOnlinePayment
+          ? "تم استلام طلبك وإيصال التحويل ❤️ الدفع الآن بانتظار المراجعة اليدوية."
+          : "تم استلام طلبك بنجاح ❤️ الدفع عند الاستلام.") +
+          "<br>إجمالي الطلب شامل الشحن: " + orderTotal.toLocaleString("en-US") + " جنيه." +
+          "<br><strong>كود متابعة الطلب:</strong> <span dir=\"ltr\">" + checkoutId + "</span>" +
+          "<br><a href=\"track-order.html\" style=\"color:#fff;text-decoration:underline;\">تابع طلبك من هنا</a>";
         await renderCustomerCheckouts();
         cart = [];
         saveCart();

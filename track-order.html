@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar-EG" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TREVO | متابعة الطلب</title>
+  <meta name="description" content="تابع حالة طلبك من متجر TREVO باستخدام كود الطلب ورقم الهاتف.">
+  <meta name="robots" content="noindex,nofollow">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; background:#090909; color:#f5f5f5; font-family:Arial,sans-serif; line-height:1.8; }
+    header { padding:17px 6%; display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid #292929; }
+    .logo { color:#fff; font-size:27px; font-weight:900; letter-spacing:5px; text-decoration:none; }
+    .back { color:#eee; text-decoration:none; border:1px solid #555; border-radius:7px; padding:8px 12px; }
+    main { width:min(760px,92%); margin:40px auto; }
+    .panel { background:#151515; border:1px solid #333; border-radius:13px; padding:24px; }
+    h1 { margin:0 0 7px; font-size:27px; }
+    .muted { color:#aaa; font-size:14px; }
+    label { display:block; color:#ccc; margin:16px 0 6px; font-size:14px; }
+    input { width:100%; min-width:0; padding:13px; border-radius:7px; border:1px solid #555; background:#080808; color:white; font-size:16px; }
+    button { width:100%; margin-top:18px; padding:13px; border:0; border-radius:7px; background:#eee; color:#111; font-weight:bold; font-size:15px; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:wait; }
+    #message { margin-top:14px; color:#ddd; min-height:24px; }
+    #result { margin-top:20px; }
+    .result-card { border:1px solid #444; background:#101010; border-radius:10px; padding:18px; margin-top:14px; }
+    .status { display:inline-block; border:1px solid #777; border-radius:20px; padding:5px 12px; margin:8px 0; font-weight:bold; }
+    .item { border-top:1px solid #333; padding:12px 0; display:flex; justify-content:space-between; gap:15px; flex-wrap:wrap; }
+    .totals { border-top:1px solid #555; margin-top:10px; padding-top:12px; }
+    .total-row { display:flex; justify-content:space-between; gap:12px; padding:5px 0; }
+    .grand { font-size:19px; font-weight:bold; padding-top:10px; }
+    footer { text-align:center; padding:25px; color:#777; font-size:13px; }
+    @media(max-width:520px) { header { padding:13px 4%; } .logo { font-size:22px; } main { margin:24px auto; } .panel { padding:17px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="logo" href="index.html">TREVO</a>
+    <a class="back" href="index.html">العودة للمتجر</a>
+  </header>
+  <main>
+    <section class="panel">
+      <h1>متابعة طلبك</h1>
+      <p class="muted">اكتب كود المتابعة الذي ظهر بعد تأكيد الطلب، ورقم الهاتف المستخدم في الطلب.</p>
+      <form id="trackingForm">
+        <label for="checkoutCode">كود متابعة الطلب</label>
+        <input id="checkoutCode" required inputmode="text" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" dir="ltr">
+        <label for="customerPhone">رقم الهاتف</label>
+        <input id="customerPhone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx" dir="ltr">
+        <button id="trackButton" type="submit">عرض حالة الطلب</button>
+      </form>
+      <div id="message" role="status" aria-live="polite"></div>
+      <div id="result"></div>
+    </section>
+  </main>
+  <footer>TREVO © 2026 — ALL RIGHTS RESERVED</footer>
+  <script>
+    const SUPABASE_URL = "https://usrnlyxaciglihfpexhf.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_M-BMv5uIKoTmanA-XDXKZA_uU--Zujv";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const form = document.getElementById("trackingForm");
+    const button = document.getElementById("trackButton");
+    const message = document.getElementById("message");
+    const resultBox = document.getElementById("result");
+
+    function addText(parent, tag, value, className) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      element.textContent = value == null ? "" : String(value);
+      parent.appendChild(element);
+      return element;
+    }
+    function money(value) {
+      return Number(value || 0).toLocaleString("en-US") + " جنيه";
+    }
+    function statusLabel(value) {
+      const map = {
+        "Pending": "جديد", "pending": "جديد", "new": "جديد",
+        "جديد": "جديد", "قيد التجهيز": "قيد التجهيز",
+        "تم الشحن": "تم الشحن", "مكتمل": "مكتمل",
+        "ملغي": "ملغي", "cancelled": "ملغي", "canceled": "ملغي"
+      };
+      return map[value] || value || "جديد";
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      resultBox.innerHTML = "";
+      message.textContent = "";
+      const code = document.getElementById("checkoutCode").value.trim();
+      const phone = document.getElementById("customerPhone").value.trim();
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!uuidPattern.test(code)) {
+        message.textContent = "كود المتابعة غير صحيح. راجع الكود الذي ظهر بعد تأكيد الطلب.";
+        return;
+      }
+      if (phone.replace(/\D/g, "").length < 8) {
+        message.textContent = "اكتب رقم الهاتف المستخدم في الطلب بصورة صحيحة.";
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "جارٍ البحث...";
+      message.textContent = "جارٍ التحقق من بيانات الطلب...";
+      try {
+        const { data, error } = await db.rpc("track_trevo_checkout", {
+          p_checkout_code: code,
+          p_customer_phone: phone
+        });
+        if (error) throw error;
+        if (!data) {
+          message.textContent = "لم نعثر على طلب بهذه البيانات. تأكد من كود المتابعة ورقم الهاتف.";
+          return;
+        }
+        message.textContent = "تم العثور على طلبك.";
+        const card = document.createElement("section");
+        card.className = "result-card";
+        addText(card, "strong", "طلب TREVO");
+        addText(card, "div", "كود المتابعة: " + data.checkout_code, "muted");
+        addText(card, "div", "تاريخ الطلب: " + (data.created_at ? new Date(data.created_at).toLocaleString("ar-EG") : "—"), "muted");
+        addText(card, "div", "الحالة: " + statusLabel(data.status), "status");
+        if (Array.isArray(data.items)) {
+          data.items.forEach(item => {
+            const row = document.createElement("div");
+            row.className = "item";
+            const detail = document.createElement("div");
+            addText(detail, "strong", item.product_name || "منتج TREVO");
+            addText(detail, "div", [item.product_color, item.product_size, "الكمية: " + item.quantity].filter(Boolean).join(" · "), "muted");
+            const price = document.createElement("strong");
+            price.textContent = money(item.line_total);
+            row.append(detail, price);
+            card.appendChild(row);
+          });
+        }
+        const totals = document.createElement("div");
+        totals.className = "totals";
+        const subtotal = document.createElement("div");
+        subtotal.className = "total-row";
+        addText(subtotal, "span", "قيمة المنتجات");
+        addText(subtotal, "strong", money(data.subtotal));
+        const shipping = document.createElement("div");
+        shipping.className = "total-row";
+        addText(shipping, "span", "الشحن");
+        addText(shipping, "strong", money(data.shipping_fee));
+        const grand = document.createElement("div");
+        grand.className = "total-row grand";
+        addText(grand, "span", "الإجمالي شامل الشحن");
+        addText(grand, "strong", money(data.grand_total));
+        totals.append(subtotal, shipping, grand);
+        card.appendChild(totals);
+        resultBox.appendChild(card);
+      } catch (error) {
+        console.error("خطأ متابعة طلب TREVO:", error);
+        message.textContent = "تعذرت متابعة الطلب حاليًا. تأكد من تنفيذ ملف إعداد قاعدة البيانات ثم حاول مرة أخرى.";
+      } finally {
+        button.disabled = false;
+        button.textContent = "عرض حالة الطلب";
+      }
+    });
+  </script>
+</body>
+</html>

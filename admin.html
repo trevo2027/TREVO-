@@ -365,7 +365,7 @@ button { cursor: pointer; background: white; color: black; }
     </details>
 
     <details class="admin-section">
-      <summary>إعدادات الدفع</summary>
+      <summary>إعدادات الدفع والشحن</summary>
       <div class="section-body">
         <p class="hint">أدخل بيانات الاستلام التي ستظهر للعميل عند اختيار التحويل. لا تضع أي كلمة مرور أو رمز سري هنا.</p>
         <label for="instapayAddress">عنوان أو رقم InstaPay</label>
@@ -374,7 +374,10 @@ button { cursor: pointer; background: white; color: black; }
         <input id="vodafoneCashNumber" type="tel" maxlength="30" placeholder="رقم المحفظة لاستلام التحويل">
         <label for="paymentAccountName">اسم صاحب الحساب (اختياري)</label>
         <input id="paymentAccountName" type="text" maxlength="120" placeholder="اسم صاحب الحساب">
-        <button type="button" id="savePaymentSettingsBtn">حفظ بيانات الدفع</button>
+        <label for="shippingFee">سعر الشحن الموحد لجميع المحافظات (جنيه)</label>
+        <input id="shippingFee" type="number" min="0" step="0.01" value="0" placeholder="مثال: 60">
+        <p class="hint">سيُضاف سعر الشحن مرة واحدة لكل طلب، ويظهر للعميل في السلة قبل التأكيد.</p>
+        <button type="button" id="savePaymentSettingsBtn">حفظ بيانات الدفع والشحن</button>
         <div id="paymentSettingsMessage" class="hint" aria-live="polite"></div>
       </div>
     </details>
@@ -553,7 +556,7 @@ if (search) {
   document.getElementById("totalOrders").textContent = activeOrders.length;
 
   const sales = activeOrders.reduce((sum, order) => {
-    return sum + Number(order.total || 0);
+    return sum + Number(order.total || 0) + Number(order.shipping_fee || 0);
   }, 0);
 
   document.getElementById("totalSales").textContent =
@@ -588,7 +591,8 @@ table.innerHTML = `
       <th>اللون</th>
       <th>المقاس</th>
       <th>الكمية</th>
-      <th>الإجمالي</th>
+      <th>إجمالي المنتجات</th>
+      <th>الشحن</th>
       <th>طريقة الدفع</th>
       <th>حالة الدفع</th>
       <th>الإيصال</th>
@@ -618,7 +622,8 @@ filteredData.forEach(order => {
     order.product_color,
     order.product_size,
     order.quantity,
-    order.total + " جنيه"
+    Number(order.total || 0).toLocaleString("en-US") + " جنيه",
+    Number(order.shipping_fee || 0).toLocaleString("en-US") + " جنيه"
   ];
 
   values.forEach(value => {
@@ -884,16 +889,17 @@ async function loadPaymentSettings() {
   const message = document.getElementById("paymentSettingsMessage");
   const { data, error } = await db
     .from("store_payment_settings")
-    .select("instapay_address, vodafone_cash_number, account_name")
+    .select("instapay_address, vodafone_cash_number, account_name, shipping_fee")
     .eq("id", 1)
     .maybeSingle();
   if (error) {
-    message.textContent = "تعذر تحميل بيانات الدفع: " + error.message;
+    message.textContent = "تعذر تحميل بيانات الدفع والشحن: " + error.message;
     return;
   }
   document.getElementById("instapayAddress").value = data?.instapay_address || "";
   document.getElementById("vodafoneCashNumber").value = data?.vodafone_cash_number || "";
   document.getElementById("paymentAccountName").value = data?.account_name || "";
+  document.getElementById("shippingFee").value = Number(data?.shipping_fee || 0);
 }
 
 async function savePaymentSettings() {
@@ -901,23 +907,26 @@ async function savePaymentSettings() {
   const instapayAddress = document.getElementById("instapayAddress").value.trim();
   const vodafoneCashNumber = document.getElementById("vodafoneCashNumber").value.trim();
   const accountName = document.getElementById("paymentAccountName").value.trim();
-  if (!instapayAddress && !vodafoneCashNumber) {
-    message.textContent = "أدخل بيانات InstaPay أو رقم Vodafone Cash واحدًا على الأقل.";
+  const shippingFeeRaw = document.getElementById("shippingFee").value.trim();
+  const shippingFee = Number(shippingFeeRaw);
+  if (shippingFeeRaw === "" || !Number.isFinite(shippingFee) || shippingFee < 0) {
+    message.textContent = "أدخل سعر شحن صحيحًا، ولا يمكن أن يكون أقل من صفر.";
     return;
   }
-  message.textContent = "جاري حفظ بيانات الدفع...";
+  message.textContent = "جاري حفظ بيانات الدفع والشحن...";
   const { error } = await db.from("store_payment_settings").upsert({
     id: 1,
     instapay_address: instapayAddress,
     vodafone_cash_number: vodafoneCashNumber,
     account_name: accountName,
+    shipping_fee: shippingFee,
     updated_at: new Date().toISOString()
   }, { onConflict: "id" });
   if (error) {
     message.textContent = "تعذر حفظ بيانات الدفع: " + error.message;
     return;
   }
-  message.textContent = "تم حفظ بيانات الدفع. ستظهر للعملاء بعد تحديث المتجر.";
+  message.textContent = "تم حفظ بيانات الدفع والشحن. سيظهر سعر الشحن للعملاء بعد تحديث المتجر."; 
 }
 
 document.getElementById("savePaymentSettingsBtn").addEventListener("click", savePaymentSettings);
@@ -985,7 +994,8 @@ function exportOrders() {
     "المقاس",
     "الكمية",
     "السعر",
-    "الإجمالي",
+    "إجمالي المنتجات",
+    "الشحن",
     "طريقة الدفع",
     "حالة الدفع",
     "الحالة"
@@ -1003,6 +1013,7 @@ function exportOrders() {
     order.quantity,
     order.price,
     order.total,
+    order.shipping_fee || 0,
     ({ cod: "الدفع عند الاستلام", instapay: "InstaPay", vodafone_cash: "Vodafone Cash" })[order.payment_method] || "الدفع عند الاستلام",
     ({ cod_pending: "التحصيل عند الاستلام", awaiting_review: "بانتظار مراجعة التحويل", paid: "تم استلام المبلغ", rejected: "إثبات التحويل مرفوض" })[order.payment_status] || "غير محدد",
     order.status || "جديد"
@@ -1045,7 +1056,9 @@ function printInvoice(order) {
 
   const quantity = Number(order.quantity || 0);
   const price = Number(order.price || 0);
-  const total = Number(order.total ?? quantity * price);
+  const productsTotal = Number(order.total ?? quantity * price);
+  const shippingFee = Number(order.shipping_fee || 0);
+  const total = productsTotal + shippingFee;
 
   const money = value =>
     Number(value).toLocaleString("en-US") + " جنيه";
@@ -1338,6 +1351,16 @@ function printInvoice(order) {
           <div class="summary-row">
             <span>عدد القطع</span>
             <strong>${quantity}</strong>
+          </div>
+
+          <div class="summary-row">
+            <span>قيمة المنتجات</span>
+            <strong>${money(productsTotal)}</strong>
+          </div>
+
+          <div class="summary-row">
+            <span>الشحن</span>
+            <strong>${money(shippingFee)}</strong>
           </div>
 
           <div class="summary-row">
