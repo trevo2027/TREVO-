@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TREVO Hoodie | هودي رجالي من تريفو</title>
-  <meta name="description" content="اكتشف TREVO Hoodie، هودي رجالي بتصميم بسيط وخامات مختارة وتشطيب دقيق. اختر اللون والمقاس المتاح واطلب من متجر TREVO مع الشحن لجميع محافظات مصر.">
+  <meta id="pageDescriptionMeta" name="description" content="اكتشف TREVO Hoodie، هودي رجالي بتصميم بسيط وخامات مختارة وتشطيب دقيق. اختر اللون والمقاس المتاح واطلب من متجر TREVO مع الشحن لجميع محافظات مصر.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://trevo2027.github.io/TREVO-/trevo-hoodie.html">
   <meta property="og:type" content="product">
   <meta property="og:title" content="TREVO Hoodie | هودي رجالي من تريفو">
-  <meta property="og:description" content="هودي رجالي من TREVO بتصميم بسيط وخامات مختارة وتشطيب دقيق. تسوق الألوان والمقاسات المتاحة أونلاين.">
+  <meta id="ogDescriptionMeta" property="og:description" content="هودي رجالي من TREVO بتصميم بسيط وخامات مختارة وتشطيب دقيق. تسوق الألوان والمقاسات المتاحة أونلاين.">
   <meta property="og:url" content="https://trevo2027.github.io/TREVO-/trevo-hoodie.html">
   <meta name="theme-color" content="#090909">
-  <script type="application/ld+json">
+  <script id="productSchema" type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -76,7 +76,7 @@
   <main class="content">
     <section class="panel">
       <h2>هودي رجالي من TREVO</h2>
-      <p>يجمع TREVO Hoodie بين المظهر العملي والتصميم البسيط، ليكون قطعة سهلة التنسيق ضمن ملابسك اليومية. نهتم في TREVO بجودة الخامة ودقة التشطيب، مع تجربة اختيار واضحة للون والمقاس حسب المتاح في المخزون.</p>
+      <p id="productDescriptionContent" aria-live="polite">جاري تحميل تفاصيل المنتج...</p>
       <div class="features" aria-label="مميزات المنتج">
         <div class="feature">تصميم بسيط وسهل التنسيق</div>
         <div class="feature">اهتمام بالخامات والتشطيب</div>
@@ -114,5 +114,64 @@
   </main>
 
   <footer>TREVO © 2026 — ALL RIGHTS RESERVED</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // قراءة وصف TREVO HOODIE المحفوظ من لوحة التحكم.
+    const TREVO_PUBLIC_SUPABASE_URL = "https://usrnlyxaciglihfpexhf.supabase.co";
+    const TREVO_PUBLIC_SUPABASE_KEY = "sb_publishable_M-BMv5uIKoTmanA-XDXKZA_uU--Zujv";
+
+    async function loadTrevoHoodieDescription() {
+      const descriptionElement = document.getElementById("productDescriptionContent");
+      const fallbackDescription = "يجمع TREVO Hoodie بين المظهر العملي والتصميم البسيط، ليكون قطعة سهلة التنسيق ضمن ملابسك اليومية. نهتم في TREVO بجودة الخامة ودقة التشطيب، مع تجربة اختيار واضحة للون والمقاس حسب المتاح في المخزون.";
+
+      try {
+        if (!window.supabase) throw new Error("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");
+
+        const publicDb = window.supabase.createClient(
+          TREVO_PUBLIC_SUPABASE_URL,
+          TREVO_PUBLIC_SUPABASE_KEY
+        );
+
+        const { data, error } = await publicDb
+          .from("product_colors")
+          .select("description, updated_at, created_at")
+          .ilike("product_name", "TREVO HOODIE")
+          .order("updated_at", { ascending: false })
+          .limit(50);
+
+        if (error) throw error;
+
+        const savedDescription = (data || [])
+          .map(row => String(row.description || "").trim())
+          .find(Boolean);
+
+        const finalDescription = savedDescription || fallbackDescription;
+        descriptionElement.textContent = finalDescription;
+
+        // مزامنة وصف الصفحة وبيانات المشاركة ومحركات البحث.
+        const pageMeta = document.getElementById("pageDescriptionMeta");
+        const ogMeta = document.getElementById("ogDescriptionMeta");
+        if (pageMeta) pageMeta.setAttribute("content", finalDescription);
+        if (ogMeta) ogMeta.setAttribute("content", finalDescription);
+
+        const schemaElement = document.getElementById("productSchema");
+        if (schemaElement) {
+          try {
+            const schema = JSON.parse(schemaElement.textContent);
+            schema.description = finalDescription;
+            schemaElement.textContent = JSON.stringify(schema);
+          } catch (schemaError) {
+            console.warn("تعذر تحديث بيانات المنتج المنظمة:", schemaError);
+          }
+        }
+      } catch (error) {
+        console.error("TREVO description loading error:", error);
+        descriptionElement.textContent = fallbackDescription;
+      }
+    }
+
+    loadTrevoHoodieDescription();
+  </script>
 </body>
 </html>
