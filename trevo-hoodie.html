@@ -44,27 +44,50 @@
     .panel { background: #141414; border: 1px solid #303030; border-radius: 12px; padding: 22px; margin: 16px 0; }
     h2 { font-size: 23px; margin: 0 0 10px; }
     p { color: #bbb; margin: 8px 0; }
+    /* صندوق مستقل وواضح لوصف المنتج، بنفس أسلوب بطاقات التفاصيل */
     .product-description-box {
-      margin-top: 16px;
-      padding: 18px 20px;
-      background: #0d0d0d;
-      border: 1px solid #414141;
-      border-right: 4px solid #bdbdbd;
-      border-radius: 10px;
+      display: block;
+      width: 100%;
+      min-height: 112px;
+      margin: 18px 0;
+      padding: 19px 21px;
+      background: linear-gradient(145deg, #111, #0b0b0b);
+      border: 1px solid #505050;
+      border-right: 5px solid #c0c0c0;
+      border-radius: 11px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
     }
     .product-description-heading {
-      margin: 0 0 8px;
-      color: #f2f2f2;
+      display: block;
+      margin: 0 0 10px;
+      padding: 0 0 9px;
+      color: #f5f5f5;
       font-size: 16px;
       font-weight: 700;
+      border-bottom: 1px solid #333;
     }
     .product-description-text {
+      display: block;
       margin: 0;
-      color: #c8c8c8;
+      color: #d0d0d0;
+      font-size: 15px;
       line-height: 2;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+    .product-offer-summary {
+      margin: 14px 0 18px;
+      padding: 13px 16px;
+      border: 1px solid #454545;
+      border-radius: 9px;
+      background: #101010;
+      color: #f2f2f2;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .product-offer-summary small { display: block; margin-top: 4px; color: #aaa; font-size: 12px; font-weight: normal; }
+    .product-offer-summary.out { border-color: #704040; color: #ffb7b7; }
+    .product-offer-summary.error { color: #c4c4c4; font-weight: normal; }
     .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
     .feature { padding: 15px; border: 1px solid #333; border-radius: 9px; background: #101010; color: #ddd; text-align: center; }
     .faq-item + .faq-item { border-top: 1px solid #333; margin-top: 14px; padding-top: 14px; }
@@ -78,6 +101,7 @@
       .hero p { font-size: 15px; }
       .features { grid-template-columns: 1fr; }
       .panel { padding: 17px; }
+      .product-description-box { padding: 15px; margin: 14px 0; }
     }
   </style>
 </head>
@@ -97,7 +121,8 @@
   <main class="content">
     <section class="panel">
       <h2>تفاصيل المنتج</h2>
-      <div class="product-description-box">
+      <div id="productOfferSummary" class="product-offer-summary" aria-live="polite">جارٍ تحميل السعر والتوفر الحاليين...</div>
+      <div class="product-description-box" role="group" aria-label="وصف المنتج">
         <div class="product-description-heading">وصف TREVO HOODIE</div>
         <p id="productDescriptionContent" class="product-description-text" aria-live="polite">جاري تحميل تفاصيل المنتج...</p>
       </div>
@@ -141,9 +166,44 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    // قراءة وصف TREVO HOODIE المحفوظ من لوحة التحكم.
+    // قراءة وصف وسعر وتوفر TREVO HOODIE من نفس بيانات المتجر الفعلية.
     const TREVO_PUBLIC_SUPABASE_URL = "https://usrnlyxaciglihfpexhf.supabase.co";
     const TREVO_PUBLIC_SUPABASE_KEY = "sb_publishable_M-BMv5uIKoTmanA-XDXKZA_uU--Zujv";
+    const TREVO_HOODIE_URL = "https://trevo2027.github.io/TREVO-/trevo-hoodie.html";
+
+    function normalizeProductName(value) {
+      return String(value || "").trim().toLocaleUpperCase("en-US");
+    }
+
+    function getActiveHoodiePromotion(promotions, productName) {
+      const now = Date.now();
+      return (promotions || []).find(promo => {
+        const starts = new Date(promo.starts_at).getTime();
+        const ends = new Date(promo.ends_at).getTime();
+        const matchesProduct = promo.all_products || (Array.isArray(promo.product_names) &&
+          promo.product_names.some(name => normalizeProductName(name) === normalizeProductName(productName)));
+        return promo.is_active === true && Number.isFinite(starts) && Number.isFinite(ends) &&
+          now >= starts && now <= ends && matchesProduct;
+      }) || null;
+    }
+
+    function applyHoodiePromotion(basePrice, promo) {
+      const base = Number(basePrice);
+      if (!Number.isFinite(base) || base <= 0) return null;
+      if (!promo) return Math.round(base * 100) / 100;
+      const value = Number(promo.discount_value) || 0;
+      const discounted = promo.discount_type === "percent"
+        ? base * (1 - value / 100)
+        : base - value;
+      return Math.max(0, Math.round(discounted * 100) / 100);
+    }
+
+    function setHoodieOfferSummary(message, className = "") {
+      const element = document.getElementById("productOfferSummary");
+      if (!element) return;
+      element.className = "product-offer-summary" + (className ? " " + className : "");
+      element.textContent = message;
+    }
 
     async function loadTrevoHoodieDescription() {
       const descriptionElement = document.getElementById("productDescriptionContent");
@@ -157,21 +217,27 @@
           TREVO_PUBLIC_SUPABASE_KEY
         );
 
-        const { data, error } = await publicDb
-          .from("product_colors")
-          .select("description, updated_at, created_at")
-          .ilike("product_name", "TREVO HOODIE")
-          .order("updated_at", { ascending: false })
-          .limit(50);
+        const [colorsResult, pricesResult, stockResult, promotionsResult] = await Promise.all([
+          publicDb.from("product_colors")
+            .select("product_name, color_name, image_path, description, updated_at, created_at")
+            .ilike("product_name", "TREVO HOODIE")
+            .order("created_at", { ascending: true }),
+          publicDb.from("product_size_prices")
+            .select("product_name, product_size, price")
+            .ilike("product_name", "TREVO HOODIE"),
+          publicDb.rpc("get_public_inventory_status"),
+          publicDb.from("product_promotions")
+            .select("id, name, all_products, product_names, discount_type, discount_value, starts_at, ends_at, is_active")
+        ]);
 
-        if (error) throw error;
+        if (colorsResult.error) throw colorsResult.error;
 
-        const savedDescription = (data || [])
+        const colorRows = colorsResult.data || [];
+        const savedDescription = colorRows
           .map(row => String(row.description || "").trim())
           .find(Boolean);
-
         const finalDescription = savedDescription || fallbackDescription;
-        descriptionElement.textContent = finalDescription;
+        if (descriptionElement) descriptionElement.textContent = finalDescription;
 
         // مزامنة وصف الصفحة وبيانات المشاركة ومحركات البحث.
         const pageMeta = document.getElementById("pageDescriptionMeta");
@@ -180,18 +246,92 @@
         if (ogMeta) ogMeta.setAttribute("content", finalDescription);
 
         const schemaElement = document.getElementById("productSchema");
-        if (schemaElement) {
-          try {
-            const schema = JSON.parse(schemaElement.textContent);
-            schema.description = finalDescription;
-            schemaElement.textContent = JSON.stringify(schema);
-          } catch (schemaError) {
-            console.warn("تعذر تحديث بيانات المنتج المنظمة:", schemaError);
+        const schema = schemaElement ? JSON.parse(schemaElement.textContent) : null;
+        if (schema) schema.description = finalDescription;
+
+        // لا ننشئ سعرًا افتراضيًا: نستخدم الأسعار والمخزون والعروض المنشورة في المتجر فقط.
+        if (pricesResult.error) throw pricesResult.error;
+        if (stockResult.error) throw stockResult.error;
+        if (promotionsResult.error) throw promotionsResult.error;
+
+        const productName = "TREVO HOODIE";
+        const prices = (pricesResult.data || [])
+          .filter(row => normalizeProductName(row.product_name) === productName)
+          .map(row => ({
+            size: String(row.product_size || "").trim(),
+            price: Number(row.price)
+          }))
+          .filter(row => row.size && Number.isFinite(row.price) && row.price > 0);
+
+        const colors = [...new Set(colorRows
+          .filter(row => normalizeProductName(row.product_name) === productName)
+          .map(row => String(row.color_name || "").trim())
+          .filter(Boolean))];
+
+        const inventoryRows = (stockResult.data || []).filter(row =>
+          normalizeProductName(row.product_name) === productName
+        );
+        const activePromotion = getActiveHoodiePromotion(promotionsResult.data || [], productName);
+        const stockablePrices = [];
+        const allVariantPrices = [];
+
+        for (const color of colors) {
+          for (const sizePrice of prices) {
+            const variantStock = inventoryRows.find(row =>
+              String(row.product_color || "").trim() === color &&
+              String(row.product_size || "").trim() === sizePrice.size
+            );
+            const finalPrice = applyHoodiePromotion(sizePrice.price, activePromotion);
+            if (finalPrice === null) continue;
+            allVariantPrices.push(finalPrice);
+            if (variantStock && Boolean(variantStock.available) && Number(variantStock.max_order_quantity) > 0) {
+              stockablePrices.push(finalPrice);
+            }
           }
         }
+
+        // إذا لم تسجل ألوان بعد، لا نحاول إنشاء عرض غير مكتمل.
+        const pricePool = stockablePrices.length ? stockablePrices : allVariantPrices;
+        if (schema && colors.length && pricePool.length) {
+          const startingPrice = Math.min(...pricePool);
+          const inStock = stockablePrices.length > 0;
+          schema.offers = {
+            "@type": "Offer",
+            "url": TREVO_HOODIE_URL,
+            "price": Number(startingPrice.toFixed(2)),
+            "priceCurrency": "EGP",
+            "availability": inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+            "itemCondition": "https://schema.org/NewCondition",
+            "seller": { "@type": "Organization", "name": "TREVO" }
+          };
+
+          setHoodieOfferSummary(
+            inStock
+              ? "تبدأ الأسعار من " + startingPrice.toLocaleString("en-US") + " جنيه"
+              : "نفدت الكمية حاليًا" ,
+            inStock ? "" : "out"
+          );
+          const note = document.createElement("small");
+          note.textContent = inStock
+            ? "السعر النهائي يتحدد حسب المقاس والعرض الساري وقت الطلب."
+            : "يمكنك مراجعة المتجر لمعرفة آخر تحديث للمخزون.";
+          document.getElementById("productOfferSummary")?.appendChild(note);
+
+          // الصور مأخوذة من صور ألوان المنتج العامة في مخزن TREVO.
+          const imageUrls = [...new Set(colorRows
+            .filter(row => normalizeProductName(row.product_name) === productName && row.image_path)
+            .map(row => publicDb.storage.from("product-images").getPublicUrl(row.image_path).data.publicUrl)
+            .filter(Boolean))];
+          if (imageUrls.length) schema.image = imageUrls;
+        } else {
+          setHoodieOfferSummary("راجع المتجر للاطلاع على الأسعار والمقاسات المتاحة حاليًا.", "error");
+        }
+
+        if (schemaElement && schema) schemaElement.textContent = JSON.stringify(schema);
       } catch (error) {
-        console.error("TREVO description loading error:", error);
-        descriptionElement.textContent = fallbackDescription;
+        console.error("TREVO product data loading error:", error);
+        if (descriptionElement) descriptionElement.textContent = fallbackDescription;
+        setHoodieOfferSummary("تعذر تحميل السعر الحالي. راجع المتجر للاطلاع على أحدث الأسعار.", "error");
       }
     }
 
