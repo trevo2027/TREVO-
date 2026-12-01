@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>جاري فتح متجر TREVO</title>
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#090909;color:#f5f5f5;font-family:Arial,sans-serif;text-align:center}
+    main{padding:28px;max-width:520px}
+    a{color:#fff}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>TREVO</h1>
+    <p id="message">جاري تحويلك إلى المتجر الصحيح...</p>
+    <p><a href="https://trevo2027.github.io/TREVO-/">اضغط هنا لفتح متجر TREVO</a></p>
+  </main>
+  <script>
+    (function () {
+      var canonicalPrefix = "/TREVO-";
+      var currentPath = window.location.pathname;
+
+      // GitHub Pages treats URL paths as case-sensitive. Correct only the
+      // project-name segment, preserving any remaining page path, query and hash.
+      if (currentPath.toLowerCase().startsWith(canonicalPrefix.toLowerCase())) {
+        var correctedPath = canonicalPrefix + currentPath.slice(canonicalPrefix.length);
+        if (correctedPath === canonicalPrefix) correctedPath += "/";
+        window.location.replace(
+          "https://trevo2027.github.io" + correctedPath +
+          window.location.search + window.location.hash
+        );
+        return;
+      }
+
+      document.getElementById("message").textContent =
+        "الصفحة المطلوبة غير موجودة. استخدم الرابط الصحيح لمتجر TREVO.";
+    })();
+  </script>
+</body>
+</html>
