@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar-EG" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>طلباتي | TREVO</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#090909;color:#f5f5f5;font-family:Arial,sans-serif}
+    header{padding:17px 6%;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #292929;background:#101010}
+    .logo{font-size:27px;font-weight:900;letter-spacing:5px}
+    a{color:#eee}
+    button{cursor:pointer;font-family:inherit}
+    .btn{padding:10px 15px;border:1px solid #555;border-radius:7px;background:#191919;color:#fff;text-decoration:none}
+    main{max-width:850px;margin:30px auto;padding:0 16px 50px}
+    h1{font-size:26px;margin:0 0 8px}
+    .muted{color:#aaa;font-size:13px;line-height:1.8}
+    .panel,.order{background:#151515;border:1px solid #333;border-radius:12px;padding:18px;margin-top:16px}
+    label{display:block;margin:12px 0 6px;color:#bbb;font-size:13px}
+    input{width:100%;padding:12px;background:#080808;border:1px solid #444;border-radius:7px;color:#fff;font-size:15px}
+    .primary{width:100%;margin-top:15px;padding:13px;border:0;border-radius:7px;background:#eee;color:#111;font-weight:bold}
+    .status{margin-top:12px;min-height:22px;color:#ddd;line-height:1.8}
+    .order-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .order-code{direction:ltr;display:inline-block;overflow-wrap:anywhere;color:#fff;font-weight:bold}
+    .order-meta{margin-top:9px;color:#bbb;line-height:1.9;font-size:14px}
+    .order-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
+    .empty{text-align:center;padding:25px;color:#aaa}
+    .danger{border-color:#784444;color:#ffbaba}
+    footer{text-align:center;padding:25px;color:#777;border-top:1px solid #292929}
+    @media(max-width:520px){header{padding:14px 4%}.logo{font-size:22px}main{margin-top:22px}.panel,.order{padding:14px}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="logo">TREVO</div>
+  <a class="btn" href="index.html">العودة للمتجر</a>
+</header>
+<main>
+  <h1>طلباتي</h1>
+  <div class="muted">سجّل الدخول بالبريد الإلكتروني المستخدم في حساب TREVO لعرض طلباتك فقط.</div>
+  <section class="panel" id="authPanel">
+    <div id="signedOutFields">
+      <label for="email">البريد الإلكتروني</label>
+      <input id="email" type="email" autocomplete="username" placeholder="name@example.com">
+      <label for="password">كلمة المرور</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+      <button class="primary" id="loginBtn" type="button">تسجيل الدخول</button>
+    </div>
+    <div id="signedInFields" hidden>
+      <div id="accountEmail" class="muted"></div>
+      <button class="btn danger" id="logoutBtn" type="button" style="margin-top:12px">تسجيل الخروج</button>
+    </div>
+    <div id="authStatus" class="status" role="status"></div>
+  </section>
+  <section id="ordersPanel" hidden>
+    <div class="order-top" style="margin-top:22px;align-items:center">
+      <h2 style="margin:0;font-size:20px">طلبات حسابك</h2>
+      <button class="btn" id="refreshBtn" type="button">تحديث الطلبات</button>
+    </div>
+    <div id="ordersList"></div>
+  </section>
+</main>
+<footer>TREVO © 2026 — ALL RIGHTS RESERVED</footer>
+<script>
+  const SUPABASE_URL = "https://usrnlyxaciglihfpexhf.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_M-BMv5uIKoTmanA-XDXKZA_uU--Zujv";
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let currentSession = null;
+  const authStatus = document.getElementById("authStatus");
+  const ordersPanel = document.getElementById("ordersPanel");
+  const ordersList = document.getElementById("ordersList");
+
+  function showAuthState() {
+    const signedIn = Boolean(currentSession?.user);
+    document.getElementById("signedOutFields").hidden = signedIn;
+    document.getElementById("signedInFields").hidden = !signedIn;
+    ordersPanel.hidden = !signedIn;
+    if (signedIn) {
+      document.getElementById("accountEmail").textContent = "مسجل الدخول بالبريد: " + (currentSession.user.email || "");
+      loadMyOrders();
+    } else {
+      ordersList.innerHTML = "";
+    }
+  }
+
+  function safeText(value) {
+    return String(value ?? "");
+  }
+
+  function formatMoney(value) {
+    return Number(value || 0).toLocaleString("en-US") + " جنيه";
+  }
+
+  function renderOrders(rows) {
+    ordersList.innerHTML = "";
+    if (!rows.length) {
+      ordersList.innerHTML = '<div class="panel empty">لا توجد طلبات مرتبطة بحسابك حتى الآن. الطلبات التي تم إنشاؤها قبل ربط الحساب قد لا تظهر هنا.</div>';
+      return;
+    }
+    const grouped = new Map();
+    for (const row of rows) {
+      const id = row.checkout_id || row.id;
+      if (!grouped.has(id)) grouped.set(id, {id, rows:[], shipping:0});
+      const group = grouped.get(id);
+      group.rows.push(row);
+      group.shipping += Number(row.shipping_fee || 0);
+    }
+    for (const group of grouped.values()) {
+      const first = group.rows[0];
+      const total = group.rows.reduce((sum, row) => sum + Number(row.total || 0), 0) + group.shipping;
+      const quantity = group.rows.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
+      const card = document.createElement("article");
+      card.className = "order";
+      const top = document.createElement("div");
+      top.className = "order-top";
+      const heading = document.createElement("strong");
+      heading.textContent = "طلب TREVO";
+      const status = document.createElement("strong");
+      status.textContent = "الحالة: " + safeText(first.status || "قيد المراجعة");
+      top.append(heading, status);
+      const codeLine = document.createElement("div");
+      codeLine.className = "order-meta";
+      codeLine.append("كود متابعة الطلب: ");
+      const code = document.createElement("span");
+      code.className = "order-code";
+      code.textContent = safeText(group.id);
+      codeLine.appendChild(code);
+      const details = document.createElement("div");
+      details.className = "order-meta";
+      details.textContent = "عدد القطع: " + quantity + " · إجمالي الطلب شامل الشحن: " + formatMoney(total) +
+        (first.created_at ? " · تاريخ الطلب: " + new Date(first.created_at).toLocaleString("ar-EG") : "");
+      const items = document.createElement("div");
+      items.className = "order-meta";
+      items.textContent = group.rows.map(row =>
+        safeText(row.product_name) + " — " + safeText(row.product_color) + " — " + safeText(row.product_size) +
+        " × " + Number(row.quantity || 0)
+      ).join(" | ");
+      const actions = document.createElement("div");
+      actions.className = "order-actions";
+      const track = document.createElement("a");
+      track.className = "btn";
+      track.href = "track-order.html";
+      track.textContent = "تتبع الطلب بالكود";
+      actions.appendChild(track);
+      card.append(top, codeLine, details, items, actions);
+      ordersList.appendChild(card);
+    }
+  }
+
+  async function loadMyOrders() {
+    if (!currentSession?.user) return;
+    ordersList.innerHTML = '<div class="panel empty">جاري تحميل طلباتك...</div>';
+    const {data, error} = await db.from("orders")
+      .select("*")
+      .eq("user_id", currentSession.user.id)
+      .order("created_at", {ascending:false});
+    if (error) {
+      ordersList.innerHTML = "";
+      const message = document.createElement("div");
+      message.className = "panel";
+      message.textContent = "تعذر تحميل الطلبات: " + error.message;
+      ordersList.appendChild(message);
+      return;
+    }
+    renderOrders(data || []);
+  }
+
+  document.getElementById("loginBtn").addEventListener("click", async () => {
+    const email = document.getElementById("email").value.trim().toLowerCase();
+    const password = document.getElementById("password").value;
+    if (!email || !document.getElementById("email").checkValidity() || !password) {
+      authStatus.textContent = "اكتب بريدًا إلكترونيًا صحيحًا وكلمة المرور.";
+      return;
+    }
+    const button = document.getElementById("loginBtn");
+    button.disabled = true;
+    button.textContent = "جاري تسجيل الدخول...";
+    authStatus.textContent = "";
+    const {data, error} = await db.auth.signInWithPassword({email, password});
+    button.disabled = false;
+    button.textContent = "تسجيل الدخول";
+    if (error) {
+      authStatus.textContent = error.message;
+      return;
+    }
+    currentSession = data.session;
+    authStatus.textContent = "تم تسجيل الدخول بنجاح.";
+    showAuthState();
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", async () => {
+    const {error} = await db.auth.signOut();
+    if (error) {
+      authStatus.textContent = "تعذر تسجيل الخروج: " + error.message;
+      return;
+    }
+    currentSession = null;
+    authStatus.textContent = "تم تسجيل الخروج.";
+    showAuthState();
+  });
+  document.getElementById("refreshBtn").addEventListener("click", loadMyOrders);
+
+  db.auth.getSession().then(({data, error}) => {
+    if (error) {
+      authStatus.textContent = "تعذر قراءة جلسة الحساب. سجّل الدخول مرة أخرى.";
+      return;
+    }
+    currentSession = data.session;
+    showAuthState();
+  });
+  db.auth.onAuthStateChange((_event, session) => {
+    currentSession = session;
+    showAuthState();
+  });
+</script>
+</body>
+</html>

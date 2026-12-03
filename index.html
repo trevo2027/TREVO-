@@ -1165,7 +1165,6 @@
           "<br>إجمالي الطلب شامل الشحن: " + orderTotal.toLocaleString("en-US") + " جنيه." +
           "<br><strong>كود متابعة الطلب:</strong> <span dir=\"ltr\">" + checkoutId + "</span>" +
           "<br><a href=\"track-order.html\" style=\"color:#fff;text-decoration:underline;\">تابع طلبك من هنا</a>";
-        await renderCustomerCheckouts();
         cart = [];
         saveCart();
         renderCart();
@@ -1258,9 +1257,8 @@
     document.getElementById("closeAuthBtn").addEventListener("click", closeAuth);
     authBackdrop.addEventListener("click", event => { if (event.target === authBackdrop) closeAuth(); });
     document.getElementById("cartJumpBtn").addEventListener("click", () => document.getElementById("cartSection").scrollIntoView({ behavior: "smooth" }));
-    document.getElementById("customerOrdersJumpBtn").addEventListener("click", async () => {
-      await renderCustomerCheckouts();
-      document.getElementById("customerOrdersPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("customerOrdersJumpBtn").addEventListener("click", () => {
+      window.location.href = "my-orders.html";
     });
     document.getElementById("cartCheckoutBtn").addEventListener("click", () => {
       if (!cart.length) {
@@ -1490,7 +1488,6 @@
     });
 
     renderCart();
-    renderCustomerCheckouts();
     loadProducts();
     loadPublicPaymentSettings();
   </script>
