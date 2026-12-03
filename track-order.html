@@ -32,6 +32,19 @@
     .grand { font-size:19px; font-weight:bold; padding-top:10px; }
     footer { text-align:center; padding:25px; color:#777; font-size:13px; }
     @media(max-width:520px) { header { padding:13px 4%; } .logo { font-size:22px; } main { margin:24px auto; } .panel { padding:17px; } }
+    @media print {
+      body { background:#fff !important; color:#111 !important; }
+      header, footer, #trackingForm, #message, h1, .panel > .muted, .trevo-fixed-links, button { display:none !important; }
+      body, main, .panel, .result-card { width:100% !important; margin:0 !important; padding:0 !important; background:#fff !important; color:#111 !important; border:0 !important; }
+      .muted { color:#444 !important; }
+      .status { color:#111 !important; border-color:#777 !important; }
+      .item, .totals { border-color:#bbb !important; }
+    }
+
+    .trevo-fixed-links { position:fixed; left:14px; bottom:16px; z-index:50; display:flex; flex-direction:column; gap:9px; }
+    .trevo-fixed-links a { display:flex; align-items:center; justify-content:center; min-width:48px; min-height:44px; padding:9px 13px; border-radius:24px; color:#fff; text-decoration:none; font-size:13px; font-weight:bold; box-shadow:0 3px 12px #0008; border:1px solid #ffffff40; }
+    .trevo-fixed-links .facebook { background:#1877f2; }
+    .trevo-fixed-links .whatsapp { background:#128c55; }
   </style>
 </head>
 <body>
@@ -54,6 +67,11 @@
       <div id="result"></div>
     </section>
   </main>
+
+  <nav class="trevo-fixed-links" aria-label="روابط TREVO">
+    <a class="facebook" href="https://www.facebook.com/share/19tpjisBJC/" target="_blank" rel="noopener noreferrer">Facebook</a>
+    <a class="whatsapp" href="https://wa.me/201093068453" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+  </nav>
   <footer>TREVO © 2026 — ALL RIGHTS RESERVED</footer>
   <script>
     const SUPABASE_URL = "https://usrnlyxaciglihfpexhf.supabase.co";
@@ -78,7 +96,7 @@
       const map = {
         "Pending": "جديد", "pending": "جديد", "new": "جديد",
         "جديد": "جديد", "قيد التجهيز": "قيد التجهيز",
-        "تم الشحن": "تم الشحن", "مكتمل": "مكتمل",
+        "تم الشحن": "تم الشحن", "تم الاستلام": "تم الاستلام", "مكتمل": "مكتمل",
         "ملغي": "ملغي", "cancelled": "ملغي", "canceled": "ملغي"
       };
       return map[value] || value || "جديد";
@@ -148,6 +166,15 @@
         addText(grand, "strong", money(data.grand_total));
         totals.append(subtotal, shipping, grand);
         card.appendChild(totals);
+        if (["تم الاستلام", "مكتمل"].includes(String(data.status || "").trim())) {
+          const invoiceNote = addText(card, "p", "احتفظ بالفاتورة؛ فهي مطلوبة عند طلب الاستبدال أو الاسترجاع خلال 3 أيام من استلام الطلب.", "muted");
+          invoiceNote.style.marginTop = "14px";
+          const invoiceButton = document.createElement("button");
+          invoiceButton.type = "button";
+          invoiceButton.textContent = "تحميل الفاتورة PDF";
+          invoiceButton.addEventListener("click", () => window.print());
+          card.appendChild(invoiceButton);
+        }
         resultBox.appendChild(card);
       } catch (error) {
         console.error("خطأ متابعة طلب TREVO:", error);

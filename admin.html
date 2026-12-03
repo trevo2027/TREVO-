@@ -746,7 +746,7 @@ if (search) {
   document.getElementById("totalOrders").textContent = activeOrders.length;
 
   const sales = activeOrders.reduce((sum, order) => {
-    return sum + Number(order.total || 0) + Number(order.shipping_fee || 0);
+    return sum + Number(order.total || 0);
   }, 0);
 
   document.getElementById("totalSales").textContent =
@@ -942,7 +942,49 @@ del.style.color = "white";
 del.style.marginRight = "8px";
 
 del.onclick = async () => {
-  if (!confirm("هل أنت متأكد من حذف هذا الطلب؟")) return;
+  if (!confirm("هل أنت متأكد من حذف هذا الطلب؟ سيتم إعادة كميته إلى المخزون مرة واحدة.")) return;
+
+  const orderWasCancelled = ["ملغي", "cancelled", "canceled"].includes(
+    String(order.status || "").trim().toLowerCase()
+  );
+  // الطلب الملغي أعاد مخزونه عند الإلغاء؛ لا نعيده مرة ثانية عند حذف السجل.
+  const quantityToRestore = orderWasCancelled ? 0 : Math.max(0, Number(order.quantity || 0));
+  let inventoryRow = null;
+  let stockUpdated = false;
+
+  // ابحث عن نفس المنتج واللون والمقاس قبل حذف الطلب.
+  if (quantityToRestore > 0) {
+    const { data: stockRows, error: stockReadError } = await db
+      .from("inventory")
+      .select("id, quantity")
+      .eq("product_name", order.product_name)
+      .eq("product_color", order.product_color)
+      .eq("product_size", order.product_size);
+
+    if (stockReadError) {
+      alert("تعذر فحص المخزون؛ لم يتم حذف الطلب: " + stockReadError.message);
+      return;
+    }
+    if (!stockRows || stockRows.length !== 1) {
+      alert(stockRows?.length > 1
+        ? "يوجد أكثر من سجل مطابق في المخزون. لم يتم الحذف لتجنب إضافة الكمية بشكل خاطئ."
+        : "لم يتم العثور على سجل المخزون المطابق. لم يتم حذف الطلب.");
+      return;
+    }
+    inventoryRow = stockRows[0];
+    const { error: stockUpdateError } = await db
+      .from("inventory")
+      .update({
+        quantity: Number(inventoryRow.quantity || 0) + quantityToRestore,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", inventoryRow.id);
+    if (stockUpdateError) {
+      alert("تعذر إعادة الكمية للمخزون؛ لم يتم حذف الطلب: " + stockUpdateError.message);
+      return;
+    }
+    stockUpdated = true;
+  }
 
   const { error } = await db
     .from("orders")
@@ -950,10 +992,20 @@ del.onclick = async () => {
     .eq("id", order.id);
 
   if (error) {
-    alert("تعذر حذف الطلب: " + error.message);
+    // تراجع عن زيادة المخزون إذا فشل حذف الطلب.
+    if (stockUpdated) {
+      await db.from("inventory")
+        .update({
+          quantity: Number(inventoryRow.quantity || 0),
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", inventoryRow.id);
+    }
+    alert("تعذر حذف الطلب: " + error.message + (stockUpdated ? " وتمت محاولة إرجاع المخزون لحالته السابقة." : ""));
   } else {
-    alert("تم حذف الطلب");
+    alert("تم حذف الطلب وإعادة كميته إلى المخزون.");
     loadOrders();
+    loadInventory();
   }
 };
 
