@@ -183,18 +183,6 @@
     <div id="catalogMessage" class="muted" role="status">جاري تحميل المنتجات والصور...</div>
     <section id="productsGrid" class="products-grid" aria-label="المنتجات"></section>
 
-    <section id="cartSection" class="cart-panel">
-      <div class="section-heading" style="margin:0 0 12px;">
-        <h2>سلة التسوق</h2>
-        <span class="muted" id="cartSummary">0 منتجات</span>
-      </div>
-      <div id="cartItems"><div class="cart-empty">السلة فارغة حاليًا.</div></div>
-      <div class="cart-total" style="font-size:15px;font-weight:normal;"><span>قيمة المنتجات</span><span id="cartSubtotal">0 جنيه</span></div>
-      <div class="cart-total" style="font-size:15px;font-weight:normal;"><span>الشحن</span><span id="cartShipping">0 جنيه</span></div>
-      <div class="cart-total"><span>الإجمالي شامل الشحن</span><span id="cartTotal">0 جنيه</span></div>
-      <button type="button" class="checkout-btn" id="cartCheckoutBtn">متابعة لإتمام الطلب</button>
-    </section>
-
     <section class="checkout-panel">
       <div class="section-heading" style="margin:0 0 16px;">
         <h2>إتمام الطلب</h2>
@@ -227,6 +215,17 @@
             <label class="field-label" for="address">العنوان بالتفصيل</label>
             <textarea id="address" required placeholder="المنطقة والشارع ورقم العقار"></textarea>
           </div>
+              <section id="cartSection" class="cart-panel full">
+      <div class="section-heading" style="margin:0 0 12px;">
+        <h2>سلة التسوق</h2>
+        <span class="muted" id="cartSummary">0 منتجات</span>
+      </div>
+      <div id="cartItems"><div class="cart-empty">السلة فارغة حاليًا.</div></div>
+      <div class="cart-total" style="font-size:15px;font-weight:normal;"><span>قيمة المنتجات</span><span id="cartSubtotal">0 جنيه</span></div>
+      <div class="cart-total" style="font-size:15px;font-weight:normal;"><span>الشحن</span><span id="cartShipping">0 جنيه</span></div>
+      <div class="cart-total"><span>الإجمالي شامل الشحن</span><span id="cartTotal">0 جنيه</span></div>
+      <button type="button" class="checkout-btn" id="cartCheckoutBtn">متابعة لإتمام الطلب</button>
+    </section>
           <div class="full">
             <label class="field-label" for="paymentMethod">طريقة الدفع</label>
             <select id="paymentMethod" required>
