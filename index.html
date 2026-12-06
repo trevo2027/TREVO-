@@ -122,6 +122,18 @@
     .auth-panel[hidden] { display:none !important; }
     .auth-switch { color:#e6e6e6; text-decoration:underline; text-underline-offset:3px; cursor:pointer; background:none; border:0; padding:9px 0; width:100%; margin-top:8px; }
     .auth-help { color:#999; font-size:12px; line-height:1.7; margin:8px 0; }
+    .policy-backdrop { position:fixed; inset:0; z-index:1000; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.86); backdrop-filter:blur(5px); }
+    .policy-backdrop.open { display:flex; }
+    .policy-modal { width:min(480px,100%); max-height: min(88vh, 620px); overflow:auto; background:linear-gradient(145deg,#191919,#090909); border:1px solid #aaa; border-radius:16px; padding:25px; box-shadow:0 18px 70px rgba(0,0,0,.75); text-align:right; }
+    .policy-brand { color:#aaa; letter-spacing:5px; font-size:13px; text-align:center; margin-bottom:9px; }
+    .policy-modal h2 { color:#fff; text-align:center; font-size:21px; margin:0 0 17px; }
+    .policy-modal p, .policy-modal li { color:#ddd; font-size:14px; line-height:2; }
+    .policy-modal ul { padding-right:22px; margin:0 0 18px; }
+    .policy-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .policy-actions button { padding:13px 9px; border-radius:8px; font-weight:bold; font-size:14px; }
+    .policy-accept { border:1px solid #eee; background:#eee; color:#111; }
+    .policy-cancel { border:1px solid #666; background:transparent; color:#eee; }
+    @media(max-width:420px){ .policy-modal{padding:20px 16px;} .policy-modal h2{font-size:19px;} .policy-actions{grid-template-columns:1fr;} }
 @media (max-width:650px) {
       header { padding:14px 4%; }
       .logo { font-size:24px; }
@@ -296,6 +308,24 @@
   </div>
 
 
+  <div class="policy-backdrop" id="policyBackdrop" role="dialog" aria-modal="true" aria-labelledby="policyTitle" aria-describedby="policyDescription">
+    <div class="policy-modal">
+      <div class="policy-brand">TREVO</div>
+      <h2 id="policyTitle">سياسة الاستبدال والاسترجاع</h2>
+      <div id="policyDescription">
+        <p>قبل تأكيد طلبك، يرجى مراجعة الشروط التالية:</p>
+        <ul>
+          <li>يحق لك طلب الاستبدال أو الاسترجاع خلال 3 أيام من تاريخ استلام الطلب.</li>
+          <li>يجب الاحتفاظ بفاتورة TREVO وتقديمها عند طلب الاستبدال أو الاسترجاع.</li>
+        </ul>
+      </div>
+      <div class="policy-actions">
+        <button type="button" class="policy-accept" id="acceptPolicyBtn">موافق وتأكيد الطلب</button>
+        <button type="button" class="policy-cancel" id="cancelPolicyBtn">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
   <nav class="trevo-fixed-links" aria-label="روابط TREVO">
     <a class="facebook" href="https://www.facebook.com/share/19tpjisBJC/" target="_blank" rel="noopener noreferrer">Facebook</a>
     <a class="whatsapp" href="https://wa.me/201093068453" target="_blank" rel="noopener noreferrer">WhatsApp</a>
@@ -328,6 +358,28 @@
     let cart = readCart();
     let currentSession = null;
     let paymentSettings = { instapay_address: "", vodafone_cash_number: "", account_name: "", shipping_fee: 0, shipping_rates: {} };
+    function showPolicyModal() {
+      const backdrop = document.getElementById("policyBackdrop");
+      const acceptButton = document.getElementById("acceptPolicyBtn");
+      const cancelButton = document.getElementById("cancelPolicyBtn");
+      backdrop.classList.add("open");
+      document.body.style.overflow = "hidden";
+      acceptButton.focus();
+      return new Promise(resolve => {
+        const finish = accepted => {
+          backdrop.classList.remove("open");
+          document.body.style.overflow = "";
+          acceptButton.removeEventListener("click", onAccept);
+          cancelButton.removeEventListener("click", onCancel);
+          resolve(accepted);
+        };
+        const onAccept = () => finish(true);
+        const onCancel = () => finish(false);
+        acceptButton.addEventListener("click", onAccept);
+        cancelButton.addEventListener("click", onCancel);
+      });
+    }
+
     async function createCustomerCancelTokenHash() {
       if (!window.crypto?.getRandomValues || !window.crypto?.subtle) {
         throw new Error("المتصفح لا يدعم إنشاء رمز إلغاء آمن. افتح الموقع عبر HTTPS ثم حاول مرة أخرى.");
@@ -1000,13 +1052,7 @@
       const orderTotal = checkoutSubtotal + shippingFee;
       renderCart();
 
-      const policyAccepted = window.confirm(
-        "قبل تأكيد الطلب، يرجى مراجعة سياسة الاستبدال والاسترجاع:\n\n" +
-        "• يحق لك طلب الاستبدال أو الاسترجاع خلال 3 أيام من تاريخ استلام الطلب.\n" +
-        "• يجب الاحتفاظ بفاتورة TREVO وتقديمها عند طلب الاستبدال أو الاسترجاع.\n" +
-        "• بالضغط على «موافق»، أنت توافق على هذه السياسة وتؤكد إرسال الطلب.\n\n" +
-        "هل توافق وتريد تأكيد الطلب؟"
-      );
+      const policyAccepted = await showPolicyModal();
       if (!policyAccepted) {
         checkoutResult.textContent = "لم يتم إرسال الطلب. يمكنك مراجعة بياناتك أو تعديل السلة ثم المحاولة مرة أخرى.";
         return;
